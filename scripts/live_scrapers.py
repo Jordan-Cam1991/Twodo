@@ -1015,12 +1015,13 @@ def _parse_jsonld_page(
         if not ymd:
             continue
 
+        has_explicit_end_time = bool(re.search(r"\d{1,2}:\d{2}|\d{1,2}\s*(?:am|pm)\b", end_raw, re.I))
         end_date, end_ymd, _ = parse_iso_datetime(end_raw)
         if not end_ymd:
             end_date, end_ymd, _ = parse_aus_date_str(end_raw, today_ymd)
         if (end_ymd or ymd) < today_ymd:
             continue
-        if end_date and start_date and end_ymd == ymd and end_date < start_date:
+        if end_date and start_date and end_ymd == ymd and (end_date < start_date or not has_explicit_end_time):
             end_date = start_date
 
         desc = clean_text(str(node.get("description") or ""))

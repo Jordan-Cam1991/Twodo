@@ -304,7 +304,7 @@ const api = {
     if (!raw) return null;
 
     if (/[–—\-to]+\s*late\b/i.test(raw)) {
-      return { type: 'range_end', mins: 23 * 60 + 59 };
+      return { type: 'range_end', mins: 23 * 60 + 59, isLate: true };
     }
 
     const rangeRe = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:[–—\-]|\bto\b)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/ig;
@@ -322,7 +322,7 @@ const api = {
       }
     }
     if (maxRangeEnd !== null) {
-      return { type: 'range_end', mins: maxRangeEnd };
+      return { type: 'range_end', mins: maxRangeEnd, isLate: false };
     }
 
     const singleRe = /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/ig;
@@ -336,10 +336,24 @@ const api = {
     if (maxStart !== null) {
       return { type: 'latest_start', mins: maxStart };
     }
+
+    // Fallback for 24h single times like "Today at 14:00"
+    const clock24Re = /\b([01]?\d|2[0-3]):([0-5]\d)\b/g;
+    while ((m = clock24Re.exec(raw)) !== null) {
+      const mins = Number(m[1]) * 60 + Number(m[2]);
+      if (maxStart === null || mins > maxStart) maxStart = mins;
+    }
+    if (maxStart !== null) {
+      return { type: 'latest_start', mins: maxStart };
+    }
     return null;
   },
 
-  /** Compute local epoch ms when a dated event finishes (null for ongoing/undated events). */
+  /**
+   * Compute exact local epoch ms after which a dated event should drop from live Discover listings.
+   * Single-time events (e.g. 10:00 AM) expire immediately once their start time passes;
+   * explicit multi-hour range events (e.g. 10:00 AM - 5:00 PM) expire at their range end.
+   */
   getEventEndTimestamp(ev) {
     if (!ev || ev.ongoing) return null;
     const sm = String(ev.start_date || '').match(/(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
@@ -363,35 +377,28 @@ const api = {
       return endDayMidnight + parsedTime.mins * 60000;
     }
 
-    const startMins = (sm && sm[4]) ? (Number(sm[4]) * 60 + Number(sm[5])) : null;
-    const endFieldMins = (em && em[4]) ? (Number(em[4]) * 60 + Number(em[5])) : null;
-
-    // Only trust end_date time if strictly after start_date (guards against Songkick 18:00 defaults)
-    if (endFieldMins !== null && (startMins === null || endFieldMins > startMins)) {
-      const effectiveMins = (parsedTime && parsedTime.type === 'latest_start')
-        ? Math.max(endFieldMins, Math.min(23 * 60 + 59, parsedTime.mins + 180))
-        : endFieldMins;
-      return endDayMidnight + effectiveMins * 60000;
-    }
-
     if (parsedTime && parsedTime.type === 'latest_start') {
-      const graceEndMins = Math.min(23 * 60 + 59, parsedTime.mins + 180);
-      return endDayMidnight + graceEndMins * 60000;
+      return endDayMidnight + parsedTime.mins * 60000;
     }
 
+    const startMins = (sm && sm[4]) ? (Number(sm[4]) * 60 + Number(sm[5])) : null;
     if (startMins !== null && startMins > 0) {
-      const graceEndMins = Math.min(23 * 60 + 59, startMins + 180);
-      return endDayMidnight + graceEndMins * 60000;
+      return endDayMidnight + startMins * 60000;
+    }
+
+    const endFieldMins = (em && em[4]) ? (Number(em[4]) * 60 + Number(em[5])) : null;
+    if (endFieldMins !== null && endFieldMins > 0) {
+      return endDayMidnight + endFieldMins * 60000;
     }
 
     return endDayMidnight + 23 * 3600000 + 59 * 60000 + 59000;
   },
 
-  /** True when a dated event has completely finished (ongoing venues never expire). */
+  /** True when a dated event's live time has passed (ongoing venues never expire). */
   isPastEvent(ev, nowDate = new Date()) {
     const endTs = this.getEventEndTimestamp(ev);
     if (endTs === null) return false;
-    return endTs <= nowDate.getTime();
+    return nowDate.getTime() >= endTs;
   },
 
   /** Validates that an event has a genuine external website/ticket URL (never a generic Google/Reddit search query). */
@@ -697,6 +704,8 @@ const api = {
       if (/#\d+/.test(raw.title)) continue;
       // Enforce link requirement: catalog/scraped events must have a real official source_url
       if (!raw.is_custom && !this.hasValidSourceUrl(raw)) continue;
+      // Never let a finished session occupy a dedup slot over an active later listing
+      if (this.isPastEvent(raw)) continue;
       const normTitle = norm(raw.title);
       const datePart = raw.ongoing ? 'ongoing' : (String(raw.start_date || '').slice(0, 10) || 'undated');
       const key = `${normTitle}_${datePart}`;

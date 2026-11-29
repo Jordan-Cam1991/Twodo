@@ -468,9 +468,25 @@ const discover = {
     if (!m) return `🕐 ${esc(ev.time_str || 'Flexible timing')}`;
     const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
     let label = d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' });
-    if (m[4]) {
-      const h = Number(m[4]);
-      label += ` · ${((h + 11) % 12) + 1}:${m[5]} ${h >= 12 ? 'PM' : 'AM'}`;
+    const fmtMins = (totalMins) => {
+      const wrapped = ((totalMins % 1440) + 1440) % 1440;
+      const hr = Math.floor(wrapped / 60);
+      const min = String(wrapped % 60).padStart(2, '0');
+      return `${((hr + 11) % 12) + 1}:${min} ${hr >= 12 ? 'PM' : 'AM'}`;
+    };
+
+    const hasClock = Boolean(m[4]) && !(m[4] === '00' && m[5] === '00');
+    if (hasClock) {
+      const startMins = Number(m[4]) * 60 + Number(m[5]);
+      label += ` · ${fmtMins(startMins)}`;
+      const parsedTime = (typeof api !== 'undefined' && api.parseTimeStrEnding)
+        ? api.parseTimeStrEnding(ev.time_str)
+        : null;
+      if (parsedTime && parsedTime.type === 'range_end') {
+        label += parsedTime.isLate ? ' – Late' : (parsedTime.mins !== startMins ? ` – ${fmtMins(parsedTime.mins)}` : '');
+      } else if (parsedTime && parsedTime.type === 'latest_start' && parsedTime.mins !== startMins) {
+        label += ` & ${fmtMins(parsedTime.mins)}`;
+      }
     }
     const em = String(ev.end_date || '').match(/(\d{4})-(\d{2})-(\d{2})/);
     if (em && em[0] !== m[0].slice(0, 10)) {
@@ -737,25 +753,95 @@ const discover = {
     return Boolean(grid && grid.children.length > 0 && !grid.querySelector('.spin-icon'));
   },
 
-  /** Re-filter Discover cards on resume/clock ticks so today's finished events drop off live. */
+  /** Prune newly expired events live in-place without disturbing pagination. */
+  pruneExpiredEventsLive() {
+    if (typeof api === 'undefined' || !api.isPastEvent || !Array.isArray(app.events)) return false;
+    const hasExpired = app.events.some(ev => api.isPastEvent(ev));
+    if (!hasExpired) return false;
+
+    const prevPage = Math.max(1, this.currentPage || 1);
+    const params = this.getFilterParams();
+    if (api.serverAvailable === false && typeof api.getLocalEnrichedEvents === 'function') {
+      app.events = api.getLocalEnrichedEvents(params).events || [];
+    } else {
+      app.events = app.events.filter(ev => !api.isPastEvent(ev));
+    }
+    this.currentPage = prevPage;
+    this._lastRenderSig = this.getCatalogRenderSignature(app.events, params, prevPage);
+    this.renderEvents();
+    this.updateFilterHeaderBadges();
+    return true;
+  },
+
+  /** Arm a one-shot timer for the earliest upcoming visible event expiry so cards vanish on the dot. */
+  scheduleNextExpiryTick(displayEvents = []) {
+    if (this._expiryTimerId && typeof clearTimeout === 'function') {
+      clearTimeout(this._expiryTimerId);
+      this._expiryTimerId = null;
+    }
+    if (typeof setTimeout !== 'function' || typeof api === 'undefined' || !api.getEventEndTimestamp) return;
+
+    const nowMs = Date.now();
+    let soonestEnd = Infinity;
+    for (const ev of (displayEvents || [])) {
+      const endTs = api.getEventEndTimestamp(ev);
+      if (endTs !== null && endTs > nowMs && endTs < soonestEnd) {
+        soonestEnd = endTs;
+      }
+    }
+    const delta = soonestEnd - nowMs;
+    if (!isFinite(delta) || delta > 86400000) return;
+
+    this._expiryTimerId = setTimeout(() => {
+      this._expiryTimerId = null;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (typeof app === 'undefined' || !app.activeTab || app.activeTab === 'discover') {
+        this.pruneExpiredEventsLive();
+      }
+    }, Math.max(250, delta + 250));
+    if (this._expiryTimerId && typeof this._expiryTimerId.unref === 'function') {
+      this._expiryTimerId.unref();
+    }
+  },
+
+  /** Re-filter Discover cards on resume/clock ticks so today's passed events drop off live. */
   ensureClockRefresh() {
     if (this._clockRefreshBound || typeof document === 'undefined') return;
     this._clockRefreshBound = true;
     const refreshIfVisible = () => {
       if (document.hidden) return;
       const onDiscoverTab = (typeof app === 'undefined') || !app.activeTab || app.activeTab === 'discover';
-      if (onDiscoverTab && typeof this.loadEvents === 'function') {
+      if (!onDiscoverTab) return;
+
+      // If the calendar day rolled over while the app stayed open, trigger the daily feed refresh automatically.
+      try {
+        if (typeof api !== 'undefined' && api.todayYMD && api.autoDailyPull) {
+          const lastPull = localStorage.getItem('twodo_last_daily_pull');
+          if (lastPull && lastPull !== api.todayYMD()) {
+            api.autoDailyPull(false).then(() => this.loadEvents(false)).catch(() => {});
+          }
+        }
+      } catch (e) {}
+
+      if (!this.pruneExpiredEventsLive() && typeof this.loadEvents === 'function') {
         this.loadEvents(false);
       }
+    };
+    const tickPruneOnly = () => {
+      if (document.hidden) return;
+      const onDiscoverTab = (typeof app === 'undefined') || !app.activeTab || app.activeTab === 'discover';
+      if (onDiscoverTab) this.pruneExpiredEventsLive();
     };
     if (typeof document.addEventListener === 'function') {
       document.addEventListener('visibilitychange', refreshIfVisible);
     }
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('focus', refreshIfVisible);
+      window.addEventListener('pageshow', refreshIfVisible);
     }
     if (typeof setInterval === 'function') {
-      setInterval(refreshIfVisible, 60000);
+      const iv = setInterval(tickPruneOnly, 15000);
+      if (iv && typeof iv.unref === 'function') iv.unref();
     }
   },
 
@@ -810,6 +896,7 @@ const discover = {
 
     const visibleEvents = displayEvents.slice(0, this.pageSize * this.currentPage);
     this.renderSpotlights(displayEvents);
+    this.scheduleNextExpiryTick(displayEvents);
 
     if (countText) {
       const isSpecial = (this.activeFeedMode === 'special');
@@ -1198,6 +1285,7 @@ const discover = {
     }).events || [];
 
     const candidates = enriched.filter(ev => {
+      if (typeof api !== 'undefined' && api.isPastEvent && api.isPastEvent(ev)) return false;
       const t = `${ev.title || ''} ${ev.description || ''} ${ev.time_str || ''} ${(ev.tags || []).join(' ')} ${ev.vibe || ''}`.toLowerCase();
       const price = String(ev.price || ev.price_str || '');
 
