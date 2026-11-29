@@ -1610,7 +1610,13 @@ const api = {
       price_str: ev.price || ev.price_str || '$$',
       insider_tip: ev.insider_tip || '',
       tags: ev.tags || [],
-      created_at: new Date().toISOString()
+      created_at: payload.created_at || new Date().toISOString(),
+      completed_at: payload.completed_at || null,
+      memory_rating: payload.memory_rating ?? null,
+      memory_mood: payload.memory_mood || '',
+      memory_highlight: payload.memory_highlight || '',
+      memory_reflection: payload.memory_reflection || '',
+      memory_prompt: payload.memory_prompt || ''
     };
 
     items = items.filter(i => i.event_id !== payload.event_id);

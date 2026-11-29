@@ -831,41 +831,7 @@ const firebaseService = {
       const u2Name = (this.profile?.user2_name || '').trim();
 
       snapshot.forEach((doc) => {
-        const data = doc.data();
-        items.push({
-          id: doc.id,
-          event_id: data.event_id,
-          is_personal: Boolean(
-            data.is_personal ||
-            data.category === 'Personal Plan' ||
-            data.category === 'Personal' ||
-            String(data.event_id || '').startsWith('personal_') ||
-            String(data.event_id || '').startsWith('personal-')
-          ),
-          status: data.status || 'bucket_list',
-          scheduled_date: data.scheduled_date || null,
-          scheduled_time: data.scheduled_time || null,
-          duration_mins: data.duration_mins ?? null,
-          all_day: Boolean(data.all_day),
-          color: data.color || 'blueberry',
-          style: data.style || 'solid',
-          time_slot: data.time_slot || 'evening',
-          notes: data.notes || '',
-          budget: data.budget || 0,
-          reservation_info: data.reservation_info || '',
-          title: data.title || '',
-          description: data.description || '',
-          category: data.category || '',
-          location_name: data.location_name || data.location || '',
-          location: data.location || data.location_name || '',
-          source_url: data.source_url || '',
-          city: data.city || '',
-          image_url: data.image_url || '',
-          price_str: data.price_str || '',
-          created_by_uid: data.created_by_uid || '',
-          created_by_name: data.created_by_name || '',
-          created_at: data.created_at ? (data.created_at.toDate?.()?.toISOString?.() || new Date().toISOString()) : new Date().toISOString()
-        });
+        items.push(this.mapPlannerDocData(doc.id, doc.data()));
       });
 
       this.plannerItems = items;
@@ -1006,41 +972,7 @@ const firebaseService = {
     this.unsubPlanner = this.db.collection('users').doc(uid).collection('planner').onSnapshot((snapshot) => {
       const items = [];
       snapshot.forEach((doc) => {
-        const data = doc.data();
-        items.push({
-          id: doc.id,
-          event_id: data.event_id,
-          is_personal: Boolean(
-            data.is_personal ||
-            data.category === 'Personal Plan' ||
-            data.category === 'Personal' ||
-            String(data.event_id || '').startsWith('personal_') ||
-            String(data.event_id || '').startsWith('personal-')
-          ),
-          status: data.status || 'bucket_list',
-          scheduled_date: data.scheduled_date || null,
-          scheduled_time: data.scheduled_time || null,
-          duration_mins: data.duration_mins ?? null,
-          all_day: Boolean(data.all_day),
-          color: data.color || 'blueberry',
-          style: data.style || 'solid',
-          time_slot: data.time_slot || 'evening',
-          notes: data.notes || '',
-          budget: data.budget || 0,
-          reservation_info: data.reservation_info || '',
-          title: data.title || '',
-          description: data.description || '',
-          category: data.category || '',
-          location_name: data.location_name || data.location || '',
-          location: data.location || data.location_name || '',
-          source_url: data.source_url || '',
-          city: data.city || '',
-          image_url: data.image_url || '',
-          price_str: data.price_str || '',
-          created_by_uid: data.created_by_uid || '',
-          created_by_name: data.created_by_name || '',
-          created_at: data.created_at ? (data.created_at.toDate?.()?.toISOString?.() || new Date().toISOString()) : new Date().toISOString()
-        });
+        items.push(this.mapPlannerDocData(doc.id, doc.data()));
       });
 
       this.plannerItems = items;
@@ -1170,6 +1102,7 @@ const firebaseService = {
           location: item.location || item.location_name || '',
           source_url: item.source_url || '',
           image_url: item.image_url || '',
+          ...this.extractMemoryPersistenceFields(item),
           updated_at: firebase.firestore.FieldValue.serverTimestamp()
         };
         if (item.created_by_uid) syncPayload.created_by_uid = item.created_by_uid;
@@ -1269,6 +1202,65 @@ const firebaseService = {
     return { success: true };
   },
 
+  /** Normalize a Firestore planner document snapshot into the shared client shape. */
+  mapPlannerDocData(docId, rawData) {
+    const data = rawData || {};
+    return {
+      id: docId,
+      event_id: data.event_id,
+      is_personal: Boolean(
+        data.is_personal ||
+        data.category === 'Personal Plan' ||
+        data.category === 'Personal' ||
+        String(data.event_id || '').startsWith('personal_') ||
+        String(data.event_id || '').startsWith('personal-')
+      ),
+      status: data.status || 'bucket_list',
+      scheduled_date: data.scheduled_date || null,
+      scheduled_time: data.scheduled_time || null,
+      duration_mins: data.duration_mins ?? null,
+      all_day: Boolean(data.all_day),
+      color: data.color || 'blueberry',
+      style: data.style || 'solid',
+      time_slot: data.time_slot || 'evening',
+      notes: data.notes || '',
+      budget: data.budget || 0,
+      reservation_info: data.reservation_info || '',
+      title: data.title || '',
+      description: data.description || '',
+      category: data.category || '',
+      location_name: data.location_name || data.location || '',
+      location: data.location || data.location_name || '',
+      source_url: data.source_url || '',
+      city: data.city || '',
+      image_url: data.image_url || '',
+      price_str: data.price_str || '',
+      completed_at: data.completed_at ? (data.completed_at.toDate?.()?.toISOString?.() || String(data.completed_at)) : null,
+      memory_rating: Number(data.memory_rating) || null,
+      memory_mood: data.memory_mood || '',
+      memory_highlight: data.memory_highlight || '',
+      memory_reflection: data.memory_reflection || '',
+      memory_prompt: data.memory_prompt || '',
+      created_by_uid: data.created_by_uid || '',
+      created_by_name: data.created_by_name || '',
+      created_at: data.created_at ? (data.created_at.toDate?.()?.toISOString?.() || new Date().toISOString()) : new Date().toISOString()
+    };
+  },
+
+  /** Extract optional memory reflection fields cleanly for Firestore persistence. */
+  extractMemoryPersistenceFields(item) {
+    const fields = {};
+    if (item?.completed_at) fields.completed_at = item.completed_at;
+    if (item?.memory_rating != null && Number(item.memory_rating) > 0) {
+      fields.memory_rating = Number(item.memory_rating);
+    }
+    if (item?.memory_mood) fields.memory_mood = String(item.memory_mood);
+    if (item?.memory_highlight) fields.memory_highlight = String(item.memory_highlight);
+    if (item?.memory_reflection) fields.memory_reflection = String(item.memory_reflection);
+    if (item?.memory_prompt) fields.memory_prompt = String(item.memory_prompt);
+    return fields;
+  },
+
   async savePlannerItem(item) {
     const targetColl = this.coupleId 
       ? this.db.collection('couples').doc(this.coupleId).collection('planner')
@@ -1316,6 +1308,7 @@ const firebaseService = {
       image_url: item.image_url || '',
       price_str: item.price_str || '',
       status: item.status || 'scheduled',
+      ...this.extractMemoryPersistenceFields(item),
       updated_at: firebase.firestore.FieldValue.serverTimestamp()
     };
 
@@ -1345,11 +1338,14 @@ const firebaseService = {
           !['partner', 'you'].includes(partnerName.toLowerCase()) &&
           partnerName.toLowerCase() !== senderName.toLowerCase()
         ) {
+          const isCompletedMemory = item.status === 'completed';
           const dateStr = item.scheduled_date ? ` for ${item.scheduled_date}` : '';
           notifications.sendRemotePush({
             targetPartnerName: partnerName,
-            title: `📅 New Date in Planner!`,
-            message: `${senderName} added "${item.title}"${dateStr} to your shared planner.`,
+            title: isCompletedMemory ? `📸 New Couple Memory!` : `📅 New Date in Planner!`,
+            message: isCompletedMemory
+              ? `${senderName} saved "${item.title}" to your Couple Memories!`
+              : `${senderName} added "${item.title}"${dateStr} to your shared planner.`,
             tab: 'planner'
           });
         }

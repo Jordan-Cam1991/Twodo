@@ -31,6 +31,30 @@ const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'S
 const WEEKDAYS_UPPER = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const MON_FIRST_HEADERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
+const MEMORY_MOODS = {
+  romantic:  { key: 'romantic',  emoji: '💖', label: 'Romantic',  gradient: 'linear-gradient(135deg, #f43f5e 0%, #ec4899 55%, #8b5cf6 100%)', pillBg: '#fff1f2', pillText: '#be123c', pillBorder: '#fecdd3' },
+  laughs:    { key: 'laughs',    emoji: '😂', label: 'Laughs',    gradient: 'linear-gradient(135deg, #f59e0b 0%, #f97316 55%, #ec4899 100%)', pillBg: '#fef3c7', pillText: '#b45309', pillBorder: '#fde68a' },
+  adventure: { key: 'adventure', emoji: '🌿', label: 'Adventure', gradient: 'linear-gradient(135deg, #10b981 0%, #0d9488 55%, #0284c7 100%)', pillBg: '#d1fae5', pillText: '#065f46', pillBorder: '#a7f3d0' },
+  cosy:      { key: 'cosy',      emoji: '☕', label: 'Cosy',      gradient: 'linear-gradient(135deg, #d97706 0%, #b45309 50%, #7c2d12 100%)', pillBg: '#ffedd5', pillText: '#9a3412', pillBorder: '#fed7aa' },
+  foodie:    { key: 'foodie',    emoji: '🍽️', label: 'Foodie',    gradient: 'linear-gradient(135deg, #e11d48 0%, #f97316 55%, #eab308 100%)', pillBg: '#ffe4e6', pillText: '#9f1239', pillBorder: '#fecdd3' },
+  special:   { key: 'special',   emoji: '✨', label: 'Special',   gradient: 'linear-gradient(135deg, #8b5cf6 0%, #6366f1 55%, #ec4899 100%)', pillBg: '#f3e8ff', pillText: '#6b21a8', pillBorder: '#e9d5ff' }
+};
+
+const MEMORY_RATING_LABELS = {
+  1: 'Worth a try',
+  2: 'Nice outing',
+  3: 'Good memories',
+  4: 'Loved it together',
+  5: 'Unforgettable'
+};
+
+const MEMORY_PROMPT_PLACEHOLDERS = {
+  'Favourite moment': 'e.g. Sharing tiramisu in the rain & laughing the whole walk back',
+  'Inside joke': 'e.g. Ordering two desserts because we could not decide',
+  'Food highlight': 'e.g. The woodfired Margherita and espresso martinis were 10/10',
+  'Would do again': 'e.g. 100% coming back for sunset next month!'
+};
+
 const planner = {
   items: [],
   currentView: 'scheduled',
@@ -41,6 +65,9 @@ const planner = {
   searchOpen: false,
   searchQuery: '',
   activeDetailId: null,
+  memoryFilter: 'all',
+  spotlightMemoryId: null,
+  pendingRedoSource: null,
   isSaving: false,
 
   /** Local YYYY-MM-DD helper without UTC off-by-one shifts. */
@@ -253,7 +280,7 @@ const planner = {
     const query = (this.searchQuery || '').trim().toLowerCase();
     const matchesSearch = (item) => {
       if (!query) return true;
-      const hay = `${item.title || ''} ${item.location_name || item.location || ''} ${item.notes || ''} ${item.category || ''}`.toLowerCase();
+      const hay = `${item.title || ''} ${item.location_name || item.location || ''} ${item.notes || ''} ${item.memory_highlight || ''} ${item.memory_reflection || ''} ${item.memory_mood || ''} ${item.category || ''}`.toLowerCase();
       return hay.includes(query);
     };
 
@@ -1028,35 +1055,643 @@ const planner = {
     }).join('');
   },
 
-  /** Render Completed Couple Memories cards cleanly. */
+  /** Sort key YYYY-MM-DD for completed memories (scheduled date, then completed_at, then created_at). */
+  getMemorySortKey(item) {
+    return (
+      this.extractYmd(item?.scheduled_date) ||
+      this.extractYmd(item?.completed_at) ||
+      this.extractYmd(item?.created_at) ||
+      '0000-00-00'
+    );
+  },
+
+  /** Resolve visual mood palette metadata cleanly from MEMORY_MOODS. */
+  getMemoryMoodMeta(moodKey) {
+    return MEMORY_MOODS[moodKey] || MEMORY_MOODS.special;
+  },
+
+  /** Infer a sensible default mood from an event's category/title when not yet tagged. */
+  inferMoodFromItem(item) {
+    const text = `${item?.category || ''} ${item?.title || ''}`.toLowerCase();
+    if (/food|dinner|brunch|cafe|wine|eat|drink|picnic|bakery|dessert/.test(text)) return 'foodie';
+    if (/comedy|funny|improv|trivia|karaoke|bingo|game/.test(text)) return 'laughs';
+    if (/hike|kayak|outdoor|trail|beach|garden|park|adventure|sunset/.test(text)) return 'adventure';
+    if (/candle|movie|cinema|tea|cosy|cozy|relax|spa|museum|art/.test(text)) return 'cosy';
+    if (/concert|music|live|show|theatre|festival/.test(text)) return 'special';
+    return 'romantic';
+  },
+
+  /** Resolve image URL for a memory, checking linked catalog events as fallback. */
+  resolveMemoryImage(item) {
+    if (item?.image_url) return item.image_url;
+    const ev = this.findEvent(item?.event_id);
+    return ev?.image_url || '';
+  },
+
+  /** Resolve clean venue / location string for a memory. */
+  resolveMemoryLocation(item) {
+    const ev = this.findEvent(item?.event_id);
+    return this.decodeHtmlEntities(item?.location_name || item?.location || ev?.location || ev?.location_name || '');
+  },
+
+  /** Sort memories newest-first, compute keepsake summary stats, and apply active filter. */
+  prepareMemoriesData(rawMemories) {
+    const sorted = [...(rawMemories || [])].sort((a, b) => {
+      const da = this.getMemorySortKey(a);
+      const db = this.getMemorySortKey(b);
+      if (db !== da) return db.localeCompare(da);
+      return String(b.completed_at || b.created_at || '').localeCompare(String(a.completed_at || a.created_at || ''));
+    });
+
+    const moodCounts = {};
+    const places = new Set();
+    let ratingSum = 0;
+    let ratedCount = 0;
+    let topRatedCount = 0;
+    let unreflectedCount = 0;
+
+    sorted.forEach(item => {
+      const moodKey = item.memory_mood && MEMORY_MOODS[item.memory_mood] ? item.memory_mood : '';
+      if (moodKey) moodCounts[moodKey] = (moodCounts[moodKey] || 0) + 1;
+
+      const loc = this.resolveMemoryLocation(item);
+      if (loc) places.add(loc.toLowerCase());
+
+      const rating = Number(item.memory_rating) || 0;
+      if (rating > 0) {
+        ratingSum += rating;
+        ratedCount += 1;
+        if (rating >= 5) topRatedCount += 1;
+      }
+
+      const hasReflection = Boolean(item.memory_highlight || item.memory_reflection || item.notes || rating > 0);
+      if (!hasReflection) unreflectedCount += 1;
+    });
+
+    const topMoodEntry = Object.entries(moodCounts).sort((a, b) => b[1] - a[1])[0];
+    const topMood = topMoodEntry ? MEMORY_MOODS[topMoodEntry[0]] : null;
+    const avgRating = ratedCount > 0 ? (ratingSum / ratedCount).toFixed(1) : null;
+
+    const filterFn = (item) => {
+      if (this.memoryFilter === 'all') return true;
+      if (this.memoryFilter === 'top_rated') return Number(item.memory_rating) >= 5;
+      if (this.memoryFilter === 'needs_reflection') {
+        return !item.memory_highlight && !item.memory_reflection && !item.notes && !(Number(item.memory_rating) > 0);
+      }
+      if (MEMORY_MOODS[this.memoryFilter]) return item.memory_mood === this.memoryFilter;
+      return true;
+    };
+
+    let filtered = sorted.filter(filterFn);
+    if (this.memoryFilter !== 'all' && filtered.length === 0) {
+      this.memoryFilter = 'all';
+      filtered = sorted;
+    }
+
+    return {
+      sorted,
+      filtered,
+      stats: {
+        count: sorted.length,
+        avgRating,
+        ratedCount,
+        topRatedCount,
+        moodCounts,
+        topMood,
+        uniquePlaces: places.size,
+        unreflectedCount
+      }
+    };
+  },
+
+  /** Format compact rating stars label (e.g. "★★★★★ 5/5"). */
+  formatMemoryStars(rating) {
+    const n = Math.min(5, Math.max(0, Number(rating) || 0));
+    if (!n) return '';
+    return `${'★'.repeat(n)}${'☆'.repeat(5 - n)}`;
+  },
+
+  /** Build the keepsake hero card + memory spotlight header HTML. */
+  buildMemoriesSummaryHtml(sorted, stats) {
+    const { selfName, partnerName } = this.resolvePeopleNames();
+    const coupleHeading = partnerName
+      ? `${this.escapeHtml(selfName)} &amp; ${this.escapeHtml(partnerName)}'s Story`
+      : `${this.escapeHtml(selfName)}'s Keepsake Journal`;
+
+    const thirdStatVal = stats.avgRating
+      ? `${stats.avgRating} ★`
+      : (stats.topMood ? `${stats.topMood.emoji} ${this.escapeHtml(stats.topMood.label)}` : 'Tap ★');
+    const thirdStatLabel = stats.avgRating ? 'Avg Rating' : 'Top Vibe';
+
+    let spotlight = sorted.find(m => String(m.id) === String(this.spotlightMemoryId));
+    if (!spotlight) {
+      spotlight = sorted.find(m => m.memory_highlight || m.memory_reflection || m.notes || Number(m.memory_rating) >= 4) || sorted[0];
+      if (spotlight) this.spotlightMemoryId = spotlight.id;
+    }
+
+    const spotIdAttr = spotlight ? this.escapeHtml(spotlight.id) : '';
+    const spotMood = spotlight ? this.getMemoryMoodMeta(spotlight.memory_mood || this.inferMoodFromItem(spotlight)) : null;
+    const spotDateDt = spotlight ? this.parseLocalDate(this.getMemorySortKey(spotlight)) : null;
+    const spotDateStr = spotDateDt
+      ? `${spotDateDt.getDate()} ${MONTHS_SHORT[spotDateDt.getMonth()]} ${spotDateDt.getFullYear()}`
+      : 'Saved Memory';
+    const spotQuote = spotlight
+      ? (spotlight.memory_highlight || spotlight.memory_reflection || spotlight.notes || 'Every shared moment is worth remembering — add your favourite quote from this date!')
+      : '';
+
+    return `
+      <div class="memories-hero-card">
+        <div class="memories-hero-top">
+          <div>
+            <span class="memories-hero-eyebrow">📸 Keepsake Journal</span>
+            <h3 class="memories-hero-title">${coupleHeading}</h3>
+            <p class="memories-hero-sub">${stats.count === 1 ? 'Your first chapter together is saved' : `${stats.count} shared chapters worth reliving`}</p>
+          </div>
+          <button type="button" class="memories-log-btn" onclick="planner.openLogPastMemoryModal()">+ Log Date</button>
+        </div>
+
+        <div class="memories-stats-grid">
+          <div class="memories-stat-tile">
+            <span class="memories-stat-num">${stats.count}</span>
+            <span class="memories-stat-lbl">${stats.count === 1 ? 'Memory' : 'Memories'}</span>
+          </div>
+          <div class="memories-stat-tile">
+            <span class="memories-stat-num">${stats.uniquePlaces}</span>
+            <span class="memories-stat-lbl">${stats.uniquePlaces === 1 ? 'Place' : 'Places'}</span>
+          </div>
+          <div class="memories-stat-tile">
+            <span class="memories-stat-num">${thirdStatVal}</span>
+            <span class="memories-stat-lbl">${thirdStatLabel}</span>
+          </div>
+        </div>
+
+        ${spotlight ? `
+          <div class="memories-spotlight-card">
+            <div class="memories-spotlight-top">
+              <span class="memories-spotlight-kicker">✨ Relive This Memory · ${this.escapeHtml(spotDateStr)}</span>
+              ${sorted.length > 1 ? `
+                <button type="button" class="memories-shuffle-btn" onclick="planner.reliveRandomMemory()" title="Show another memory">🎲 Shuffle</button>
+              ` : ''}
+            </div>
+            <div class="memories-spotlight-title-row">
+              <strong class="memories-spotlight-title">${this.escapeHtml(spotlight.title || 'Special Memory')}</strong>
+              <span class="memories-mood-badge" style="background:${spotMood.pillBg}; color:${spotMood.pillText}; border-color:${spotMood.pillBorder};">${spotMood.emoji} ${this.escapeHtml(spotMood.label)}</span>
+            </div>
+            <p class="memories-spotlight-quote">${this.escapeHtml(spotQuote)}</p>
+            <div class="memories-spotlight-actions">
+              <button type="button" class="memories-spot-btn primary" onclick="planner.openReflectionModal('${spotIdAttr}')">✍️ Reflect</button>
+              <button type="button" class="memories-spot-btn" onclick="planner.redoMemoryDate('${spotIdAttr}')">🔁 Do Again</button>
+            </div>
+          </div>
+        ` : ''}
+
+        ${stats.unreflectedCount > 0 ? `
+          <button type="button" class="memories-nudge-banner" onclick="planner.openFirstUnreflectedMemory()">
+            <span>💭 ${stats.unreflectedCount} ${stats.unreflectedCount === 1 ? 'memory still has' : 'memories still have'} a blank page — tap to jot a highlight</span>
+            <span class="memories-nudge-arrow">→</span>
+          </button>
+        ` : ''}
+      </div>
+    `;
+  },
+
+  /** Build horizontal filter chip strip for mood / 5-star keepsake filtering. */
+  buildMemoriesFilterHtml(stats) {
+    const pills = [
+      { key: 'all', label: `✨ All (${stats.count})` }
+    ];
+    if (stats.topRatedCount > 0) {
+      pills.push({ key: 'top_rated', label: `⭐ 5-Star (${stats.topRatedCount})` });
+    }
+    Object.values(MEMORY_MOODS).forEach(mood => {
+      const cnt = stats.moodCounts[mood.key] || 0;
+      if (cnt > 0) pills.push({ key: mood.key, label: `${mood.emoji} ${mood.label} (${cnt})` });
+    });
+    if (stats.unreflectedCount > 0 && stats.unreflectedCount < stats.count) {
+      pills.push({ key: 'needs_reflection', label: `✍️ Blank Pages (${stats.unreflectedCount})` });
+    }
+
+    return pills.map(p => `
+      <button type="button" class="memories-filter-pill ${this.memoryFilter === p.key ? 'active' : ''}" onclick="planner.setMemoryFilter('${this.escapeJsInAttr(p.key)}')">${this.escapeHtml(p.label)}</button>
+    `).join('');
+  },
+
+  /** Build a single editorial keepsake card inside a month chapter. */
+  buildMemoryCardHtml(item) {
+    const idAttr = this.escapeHtml(item.id);
+    const sortYmd = this.getMemorySortKey(item);
+    const dt = sortYmd !== '0000-00-00' ? this.parseLocalDate(sortYmd) : null;
+    const dateStr = dt
+      ? `${WEEKDAYS_UPPER[dt.getDay()].slice(0, 1)}${WEEKDAYS_UPPER[dt.getDay()].slice(1).toLowerCase()}, ${dt.getDate()} ${MONTHS_SHORT[dt.getMonth()]} ${dt.getFullYear()}`
+      : 'Saved Memory';
+
+    const moodKey = item.memory_mood && MEMORY_MOODS[item.memory_mood] ? item.memory_mood : this.inferMoodFromItem(item);
+    const moodMeta = this.getMemoryMoodMeta(moodKey);
+    const imgUrl = this.resolveMemoryImage(item);
+    const loc = this.resolveMemoryLocation(item);
+    const mapsUrl = loc ? `https://maps.apple.com/?q=${encodeURIComponent(`${item.title || ''} ${loc}`)}` : '';
+    const rating = Number(item.memory_rating) || 0;
+    const avatarsHtml = this.getPartnerAvatarHtml(item);
+    const hasCustomReflection = Boolean(item.memory_highlight || item.memory_reflection || item.notes);
+    const primaryQuote = item.memory_highlight || item.memory_reflection || item.notes || '';
+    const secondaryNote = item.memory_highlight && (item.memory_reflection || item.notes) && (item.memory_reflection || item.notes) !== item.memory_highlight
+      ? (item.memory_reflection || item.notes)
+      : '';
+
+    const coverHtml = imgUrl
+      ? `<div class="memory-card-cover" style="background-image:url('${this.escapeHtml(imgUrl)}')" onclick="planner.openEventDetail('${idAttr}')">`
+      : `<div class="memory-card-cover is-gradient" style="background:${moodMeta.gradient}" onclick="planner.openEventDetail('${idAttr}')">
+           <span class="memory-cover-emblem">${moodMeta.emoji}</span>`;
+
+    return `
+      <article class="memory-card-item">
+        ${coverHtml}
+          <div class="memory-cover-overlay">
+            <span class="memory-cover-date">📅 ${this.escapeHtml(dateStr)}</span>
+            <div class="memory-cover-right">
+              <span class="memory-cover-mood">${moodMeta.emoji} ${this.escapeHtml(moodMeta.label)}</span>
+              <button type="button" class="memory-cover-del" onclick="event.stopPropagation(); planner.deleteItem('${idAttr}')" title="Remove memory" aria-label="Remove memory">🗑️</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="memory-card-body">
+          <div class="memory-card-meta-row">
+            <button type="button" class="memory-rating-pill ${rating > 0 ? 'has-rating' : ''}" onclick="planner.openReflectionModal('${idAttr}')">
+              ${rating > 0 ? `${this.formatMemoryStars(rating)} <span>${rating}/5</span>` : '☆ Tap to rate'}
+            </button>
+            <div class="memory-card-avatars">${avatarsHtml}</div>
+          </div>
+
+          <h4 class="memory-card-title" onclick="planner.openEventDetail('${idAttr}')">${this.escapeHtml(item.title || 'Special Memory')}</h4>
+
+          ${loc ? `
+            <a class="memory-loc-link" href="${mapsUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">📍 ${this.escapeHtml(loc)} ↗</a>
+          ` : (item.category ? `<span class="memory-cat-label">🏷️ ${this.escapeHtml(item.category)}</span>` : '')}
+
+          ${primaryQuote ? `
+            <div class="memory-quote-box" onclick="planner.openReflectionModal('${idAttr}')">
+              <span class="memory-quote-kicker">💭 ${this.escapeHtml(item.memory_prompt || 'Our Highlight')}</span>
+              <p class="memory-quote-text">“${this.escapeHtml(primaryQuote)}”</p>
+              ${secondaryNote ? `<p class="memory-quote-sub">${this.escapeHtml(secondaryNote)}</p>` : ''}
+            </div>
+          ` : `
+            <button type="button" class="memory-prompt-empty" onclick="planner.openReflectionModal('${idAttr}')">
+              ✍️ What made this date special? Tap to add your favourite moment...
+            </button>
+          `}
+
+          <div class="memory-card-actions">
+            <button type="button" class="memory-action-btn primary" onclick="planner.openReflectionModal('${idAttr}')">
+              ✍️ ${hasCustomReflection ? 'Edit Memory' : 'Reflect'}
+            </button>
+            <button type="button" class="memory-action-btn" onclick="planner.redoMemoryDate('${idAttr}')">
+              🔁 Do Again
+            </button>
+            <button type="button" class="memory-action-btn icon-only" onclick="planner.openEventDetail('${idAttr}')" title="View details" aria-label="View details">
+              ⓘ
+            </button>
+          </div>
+        </div>
+      </article>
+    `;
+  },
+
+  /** Render Completed Couple Memories keepsake journal grouped by month. */
   renderMemories(memories) {
+    const summaryEl = document.getElementById('memories-summary');
+    const filterEl = document.getElementById('memories-filter-bar');
     const container = document.getElementById('memories-list');
     const emptyEl = document.getElementById('memories-empty');
     if (!container) return;
 
     if (!memories || memories.length === 0) {
+      if (summaryEl) summaryEl.innerHTML = '';
+      if (filterEl) {
+        filterEl.innerHTML = '';
+        filterEl.classList.add('hidden');
+      }
       container.innerHTML = '';
       if (emptyEl) emptyEl.classList.remove('hidden');
       return;
     }
 
     if (emptyEl) emptyEl.classList.add('hidden');
-    container.innerHTML = memories.map(item => {
-      const idAttr = this.escapeHtml(item.id);
-      const dt = this.parseLocalDate(item.scheduled_date);
-      const dateStr = dt ? `${dt.getDate()} ${MONTHS_SHORT[dt.getMonth()]} ${dt.getFullYear()}` : 'Completed Date';
-      return `
-        <div class="memory-card-item">
-          <div class="memory-card-header">
-            <span class="memory-badge">📸 Done · ${this.escapeHtml(dateStr)}</span>
-            <button type="button" class="btn-icon-del" onclick="planner.deleteItem('${idAttr}')" title="Remove memory">🗑️</button>
-          </div>
-          <h4>${this.escapeHtml(item.title || 'Special Memory')}</h4>
-          <p class="memory-loc">📍 ${this.escapeHtml(item.location_name || item.location || 'Brisbane')}</p>
-          ${item.notes ? `<div class="memory-notes">💭 "${this.escapeHtml(item.notes)}"</div>` : ''}
+    const { sorted, filtered, stats } = this.prepareMemoriesData(memories);
+
+    if (summaryEl) summaryEl.innerHTML = this.buildMemoriesSummaryHtml(sorted, stats);
+    if (filterEl) {
+      filterEl.innerHTML = this.buildMemoriesFilterHtml(stats);
+      filterEl.classList.toggle('hidden', stats.count === 0);
+    }
+
+    const chapters = new Map();
+    filtered.forEach(item => {
+      const sortYmd = this.getMemorySortKey(item);
+      const dt = sortYmd !== '0000-00-00' ? this.parseLocalDate(sortYmd) : null;
+      const chapterKey = dt ? `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}` : '0000-00';
+      const chapterLabel = dt ? `${MONTHS_FULL[dt.getMonth()]} ${dt.getFullYear()}` : 'Timeless Keepsakes';
+      if (!chapters.has(chapterKey)) chapters.set(chapterKey, { label: chapterLabel, items: [] });
+      chapters.get(chapterKey).items.push(item);
+    });
+
+    container.innerHTML = [...chapters.values()].map(group => `
+      <section class="memories-chapter">
+        <div class="memories-chapter-header">
+          <h5>${this.escapeHtml(group.label)}</h5>
+          <span class="memories-chapter-count">${group.items.length} ${group.items.length === 1 ? 'memory' : 'memories'}</span>
         </div>
-      `;
-    }).join('');
+        <div class="memories-cards-grid">
+          ${group.items.map(item => this.buildMemoryCardHtml(item)).join('')}
+        </div>
+      </section>
+    `).join('');
+  },
+
+  /** Filter memories view by 'all' | 'top_rated' | 'needs_reflection' | mood key. */
+  setMemoryFilter(filterKey) {
+    this.memoryFilter = filterKey || 'all';
+    this.renderPlanner();
+  },
+
+  /** Rotate spotlight memory to another keepsake at random. */
+  reliveRandomMemory() {
+    const { memories } = this.getPartitionedItems();
+    if (!memories || memories.length === 0) return;
+    const pool = memories.length > 1
+      ? memories.filter(m => String(m.id) !== String(this.spotlightMemoryId))
+      : memories;
+    const pick = pool[Math.floor(Math.random() * pool.length)] || memories[0];
+    if (pick) {
+      this.spotlightMemoryId = pick.id;
+      this.renderPlanner();
+    }
+  },
+
+  /** Open reflection editor on the newest memory missing a reflection/rating. */
+  openFirstUnreflectedMemory() {
+    const { memories } = this.getPartitionedItems();
+    if (!memories || memories.length === 0) {
+      this.openLogPastMemoryModal();
+      return;
+    }
+    const { sorted } = this.prepareMemoriesData(memories);
+    const target = sorted.find(m => !m.memory_highlight && !m.memory_reflection && !m.notes && !(Number(m.memory_rating) > 0)) || sorted[0];
+    if (target) this.openReflectionModal(target.id);
+  },
+
+  /** Open Reflection Modal to capture or edit a memory's rating, mood & highlight. */
+  openReflectionModal(plannerId) {
+    const item = this.items.find(i => String(i.id) === String(plannerId));
+    const modal = document.getElementById('memory-reflection-modal');
+    if (!item || !modal) return;
+
+    this.closeEventDetail();
+    const { selfName, partnerName } = this.resolvePeopleNames();
+    const pairText = partnerName ? `${selfName} & ${partnerName}` : selfName;
+
+    const existingBanner = document.getElementById('mem-existing-banner');
+    const newFields = document.getElementById('mem-new-fields');
+    const headingEl = document.getElementById('mem-modal-heading');
+    const submitBtn = document.getElementById('mem-submit-btn');
+
+    const hasExistingNotes = Boolean(item.memory_highlight || item.memory_reflection || item.memory_rating);
+    if (headingEl) headingEl.textContent = hasExistingNotes ? 'Edit Memory Reflection' : 'Capture This Memory';
+    if (submitBtn) submitBtn.textContent = 'Save Reflection 💖';
+    if (existingBanner) existingBanner.classList.remove('hidden');
+    if (newFields) newFields.classList.add('hidden');
+
+    const titleEl = document.getElementById('mem-existing-title');
+    const locEl = document.getElementById('mem-existing-loc');
+    if (titleEl) titleEl.textContent = item.title || 'Couple Memory';
+    if (locEl) locEl.textContent = this.resolveMemoryLocation(item) || item.category || 'Special Date';
+
+    document.getElementById('mem-planner-id').value = item.id;
+    const dateYmd = this.getMemorySortKey(item);
+    document.getElementById('mem-date-input').value = dateYmd !== '0000-00-00' ? dateYmd : this.getTodayYmd();
+
+    this.selectMemoryRating(Number(item.memory_rating) || 5);
+    this.selectMemoryMood(item.memory_mood || this.inferMoodFromItem(item));
+    this.selectMemoryPrompt(item.memory_prompt || 'Favourite moment');
+
+    const hlInp = document.getElementById('mem-highlight-input');
+    const notesInp = document.getElementById('mem-notes-input');
+    if (hlInp) hlInp.value = item.memory_highlight || '';
+    if (notesInp) {
+      notesInp.value = item.memory_reflection || item.notes || '';
+      notesInp.placeholder = `Anything else you want Future ${pairText} to remember about this date...`;
+    }
+
+    modal.classList.remove('hidden');
+  },
+
+  /** Open Reflection Modal directly in "Log a Past Date" mode. */
+  openLogPastMemoryModal() {
+    const modal = document.getElementById('memory-reflection-modal');
+    if (!modal) return;
+
+    const { selfName, partnerName } = this.resolvePeopleNames();
+    const pairText = partnerName ? `${selfName} & ${partnerName}` : selfName;
+
+    const existingBanner = document.getElementById('mem-existing-banner');
+    const newFields = document.getElementById('mem-new-fields');
+    const headingEl = document.getElementById('mem-modal-heading');
+    const submitBtn = document.getElementById('mem-submit-btn');
+
+    if (headingEl) headingEl.textContent = 'Log a Past Date Memory';
+    if (submitBtn) submitBtn.textContent = 'Save to Memories 📸';
+    if (existingBanner) existingBanner.classList.add('hidden');
+    if (newFields) newFields.classList.remove('hidden');
+
+    document.getElementById('mem-planner-id').value = '';
+    const titleInp = document.getElementById('mem-title-input');
+    const locInp = document.getElementById('mem-location-input');
+    if (titleInp) titleInp.value = '';
+    if (locInp) locInp.value = '';
+    document.getElementById('mem-date-input').value = this.getTodayYmd();
+
+    this.selectMemoryRating(5);
+    this.selectMemoryMood('romantic');
+    this.selectMemoryPrompt('Favourite moment');
+
+    const hlInp = document.getElementById('mem-highlight-input');
+    const notesInp = document.getElementById('mem-notes-input');
+    if (hlInp) hlInp.value = '';
+    if (notesInp) {
+      notesInp.value = '';
+      notesInp.placeholder = `Anything else you want Future ${pairText} to remember about this date...`;
+    }
+
+    modal.classList.remove('hidden');
+    if (titleInp) setTimeout(() => titleInp.focus(), 40);
+  },
+
+  /** Close Couple Memory Reflection modal. */
+  closeReflectionModal() {
+    const modal = document.getElementById('memory-reflection-modal');
+    if (modal) modal.classList.add('hidden');
+  },
+
+  /** Select star rating (1..5) inside Reflection modal. */
+  selectMemoryRating(stars) {
+    const rating = Math.min(5, Math.max(1, parseInt(stars, 10) || 5));
+    const hidden = document.getElementById('mem-rating');
+    if (hidden) hidden.value = String(rating);
+    const caption = document.getElementById('mem-rating-caption');
+    if (caption) caption.textContent = `${rating}/5 · ${MEMORY_RATING_LABELS[rating] || 'Unforgettable'}`;
+    document.querySelectorAll('#mem-rating-row .mem-star-btn').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.star) <= rating);
+    });
+  },
+
+  /** Select mood vibe pill inside Reflection modal. */
+  selectMemoryMood(moodKey) {
+    const valid = MEMORY_MOODS[moodKey] ? moodKey : 'romantic';
+    const hidden = document.getElementById('mem-mood');
+    if (hidden) hidden.value = valid;
+    document.querySelectorAll('#mem-mood-row .mem-mood-pill').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mood === valid);
+    });
+  },
+
+  /** Select reflection prompt chip and update quote input guidance. */
+  selectMemoryPrompt(promptLabel) {
+    const label = MEMORY_PROMPT_PLACEHOLDERS[promptLabel] ? promptLabel : 'Favourite moment';
+    const hidden = document.getElementById('mem-prompt-label');
+    if (hidden) hidden.value = label;
+    document.querySelectorAll('#mem-prompt-chips .mem-prompt-chip').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.prompt === label);
+    });
+    const hlInp = document.getElementById('mem-highlight-input');
+    if (hlInp && MEMORY_PROMPT_PLACEHOLDERS[label]) {
+      hlInp.placeholder = MEMORY_PROMPT_PLACEHOLDERS[label];
+    }
+  },
+
+  /** Save reflection edits or newly logged past date across local cache & Firestore. */
+  async submitReflection(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    if (this.isSaving) return;
+
+    const plannerId = document.getElementById('mem-planner-id')?.value || '';
+    const dateVal = this.extractYmd(document.getElementById('mem-date-input')?.value) || this.getTodayYmd();
+    const ratingVal = Math.min(5, Math.max(1, parseInt(document.getElementById('mem-rating')?.value, 10) || 5));
+    const moodVal = document.getElementById('mem-mood')?.value || 'romantic';
+    const promptVal = document.getElementById('mem-prompt-label')?.value || 'Favourite moment';
+    const highlightVal = document.getElementById('mem-highlight-input')?.value?.trim() || '';
+    const notesVal = document.getElementById('mem-notes-input')?.value?.trim() || '';
+
+    const titleInp = document.getElementById('mem-title-input');
+    const locInp = document.getElementById('mem-location-input');
+    const cleanTitle = titleInp?.value?.trim() || '';
+    const cleanLoc = locInp?.value?.trim() || '';
+
+    if (!plannerId && !cleanTitle) {
+      if (typeof app !== 'undefined' && app.showToast) app.showToast('Please enter what you did together', 'error');
+      return;
+    }
+
+    this.isSaving = true;
+    try {
+      if (plannerId) {
+        const existing = this.items.find(i => String(i.id) === String(plannerId)) || {};
+        const changes = {
+          status: 'completed',
+          scheduled_date: dateVal,
+          completed_at: existing.completed_at || new Date().toISOString(),
+          memory_rating: ratingVal,
+          memory_mood: moodVal,
+          memory_prompt: promptVal,
+          memory_highlight: highlightVal,
+          memory_reflection: notesVal
+        };
+        await api.updatePlanner(plannerId, changes);
+        if (typeof firebaseService !== 'undefined' && firebaseService.updatePlannerItem) {
+          await firebaseService.updatePlannerItem(plannerId, changes).catch(() => {});
+        }
+        this.spotlightMemoryId = plannerId;
+      } else {
+        const { selfName } = this.resolvePeopleNames();
+        const myUid = (typeof firebaseService !== 'undefined' && firebaseService.currentUser?.uid) ? firebaseService.currentUser.uid : '';
+        const newPayload = {
+          id: Date.now(),
+          event_id: `personal-memory-${Date.now()}`,
+          title: cleanTitle,
+          description: notesVal || highlightVal || '',
+          category: 'Memory',
+          location_name: cleanLoc,
+          location: cleanLoc,
+          status: 'completed',
+          scheduled_date: dateVal,
+          scheduled_time: '19:00',
+          duration_mins: 120,
+          color: 'flamingo',
+          style: 'solid',
+          time_slot: 'evening',
+          notes: notesVal || '',
+          memory_rating: ratingVal,
+          memory_mood: moodVal,
+          memory_prompt: promptVal,
+          memory_highlight: highlightVal,
+          memory_reflection: notesVal,
+          completed_at: new Date().toISOString(),
+          is_personal: true,
+          created_by_uid: myUid,
+          created_by_name: selfName,
+          created_at: new Date().toISOString()
+        };
+        const res = await api.addToPlanner(newPayload);
+        const saved = res?.item || newPayload;
+        if (typeof firebaseService !== 'undefined' && firebaseService.savePlannerItem) {
+          await firebaseService.savePlannerItem({ ...saved, _isNew: true }).catch(() => {});
+        }
+        this.spotlightMemoryId = saved.id;
+        this.currentView = 'memories';
+      }
+
+      this.closeReflectionModal();
+      await this.loadPlanner();
+      if (typeof app !== 'undefined' && app.showToast) app.showToast('Saved to Couple Memories! 💖', 'success');
+    } catch (err) {
+      console.error('Failed saving memory reflection:', err);
+      if (typeof app !== 'undefined' && app.showToast) app.showToast('Could not save memory', 'error');
+    } finally {
+      this.isSaving = false;
+    }
+  },
+
+  /** Re-open Schedule Modal as a fresh date copy ("Do Again") without altering the archived memory. */
+  redoMemoryDate(id) {
+    const item = this.items.find(i => String(i.id) === String(id));
+    if (!item) return;
+
+    this.closeEventDetail();
+    this.openNewEventModal(this.getTodayYmd());
+    this.pendingRedoSource = {
+      image_url: this.resolveMemoryImage(item),
+      category: item.category || 'Couple Date',
+      source_url: item.source_url || ''
+    };
+
+    const headingEl = document.getElementById('sched-modal-heading');
+    if (headingEl) headingEl.textContent = 'Repeat This Date 🔁';
+
+    const titleInp = document.getElementById('sched-title-input');
+    const locInp = document.getElementById('sched-location-input');
+    const timeEl = document.getElementById('sched-time');
+    const budgetEl = document.getElementById('sched-budget');
+    if (titleInp) titleInp.value = item.title || '';
+    if (locInp) locInp.value = this.resolveMemoryLocation(item);
+    if (timeEl) timeEl.value = this.getStartTime24(item);
+    if (budgetEl) budgetEl.value = item.budget || '';
+
+    this.selectScheduleColor(item.color || this.getEventColorTheme(item).key || 'flamingo');
+
+    const hintEl = document.getElementById('sched-event-when-hint');
+    if (hintEl) {
+      hintEl.textContent = '🔁 Scheduling a fresh upcoming date — your past memory stays safely saved.';
+      hintEl.classList.remove('hidden');
+    }
   },
 
   /** Open Google Calendar Event Details bottom-sheet modal for any scheduled item. */
@@ -1081,17 +1716,26 @@ const planner = {
     const safeId = this.escapeHtml(item.id);
     const safeEvId = this.escapeHtml(item.event_id);
     const safeTitleJs = this.escapeJsInAttr(item.title || '');
+    const isCompleted = item.status === 'completed';
+    const moodMeta = isCompleted ? this.getMemoryMoodMeta(item.memory_mood || this.inferMoodFromItem(item)) : null;
+    const ratingStars = isCompleted && Number(item.memory_rating) > 0 ? this.formatMemoryStars(item.memory_rating) : '';
+    const reflectionText = item.memory_reflection || item.notes || '';
+    const detailImg = item.image_url || this.resolveMemoryImage(item);
+
+    const editCall = isCompleted
+      ? `planner.closeEventDetail(); planner.openReflectionModal('${safeId}')`
+      : `planner.closeEventDetail(); planner.openScheduleModal('${safeEvId}', '${safeTitleJs}', '${safeId}')`;
 
     const toolbarHtml = `
       <div class="gcal-detail-toolbar">
-        <button type="button" class="gcal-detail-icon-btn" onclick="planner.closeEventDetail(); planner.openScheduleModal('${safeEvId}', '${safeTitleJs}', '${safeId}')" title="Edit event">✏️</button>
+        <button type="button" class="gcal-detail-icon-btn" onclick="${editCall}" title="${isCompleted ? 'Edit reflection' : 'Edit event'}">✏️</button>
         <button type="button" class="gcal-detail-icon-btn" onclick="planner.deleteItem('${safeId}')" title="Delete event">🗑️</button>
         <button type="button" class="gcal-detail-icon-btn" onclick="planner.closeEventDetail()" title="Close">&times;</button>
       </div>
     `;
 
-    const bannerHtml = item.image_url
-      ? `<div class="gcal-detail-banner" style="background-image:url('${this.escapeHtml(item.image_url)}')">${toolbarHtml}</div>`
+    const bannerHtml = detailImg
+      ? `<div class="gcal-detail-banner" style="background-image:url('${this.escapeHtml(detailImg)}')">${toolbarHtml}</div>`
       : toolbarHtml;
 
     body.innerHTML = `
@@ -1101,25 +1745,29 @@ const planner = {
           <span class="gcal-detail-color-sq" style="background:${theme.bg}"></span>
           <div>
             <h3 class="gcal-detail-title">${this.escapeHtml(item.title || 'Event')}</h3>
-            <div class="gcal-detail-subtitle">${this.escapeHtml(dateLine)} &middot; ${this.escapeHtml(timeRange)}</div>
+            <div class="gcal-detail-subtitle">${this.escapeHtml(dateLine)}${isCompleted ? ' &middot; Completed Memory' : ` &middot; ${this.escapeHtml(timeRange)}`}</div>
           </div>
         </div>
 
         <div class="gcal-detail-meta-list">
+          ${isCompleted && moodMeta ? `<div class="gcal-detail-meta-row"><span>${moodMeta.emoji}</span><span>Vibe: <strong>${this.escapeHtml(moodMeta.label)}</strong>${ratingStars ? ` &middot; ${ratingStars} (${Number(item.memory_rating)}/5)` : ''}</span></div>` : ''}
+          ${isCompleted && item.memory_highlight ? `<div class="gcal-detail-meta-row"><span>💭</span><span><strong>${this.escapeHtml(item.memory_prompt || 'Highlight')}:</strong> “${this.escapeHtml(item.memory_highlight)}”</span></div>` : ''}
           ${loc ? `<div class="gcal-detail-meta-row"><span>📍</span><a href="${mapsUrl}" target="_blank" rel="noopener noreferrer">${this.escapeHtml(loc)} (Open Maps ↗)</a></div>` : ''}
           ${item.source_url ? `<div class="gcal-detail-meta-row"><span>🔗</span><a href="${this.escapeHtml(item.source_url)}" target="_blank" rel="noopener noreferrer">Official Event / Website ↗</a></div>` : ''}
-          ${item.notes ? `<div class="gcal-detail-meta-row"><span>📝</span><span>${this.escapeHtml(item.notes)}</span></div>` : ''}
+          ${reflectionText ? `<div class="gcal-detail-meta-row"><span>📝</span><span>${this.escapeHtml(reflectionText)}</span></div>` : ''}
           ${item.budget ? `<div class="gcal-detail-meta-row"><span>💰</span><span>Estimated Budget: $${this.escapeHtml(item.budget)}</span></div>` : ''}
-          <div class="gcal-detail-meta-row">
-            <span>🗓️</span>
-            <a href="${gcalUrl}" target="_blank" rel="noopener noreferrer">Add to Google Calendar app ↗</a>
-          </div>
+          ${!isCompleted ? `<div class="gcal-detail-meta-row"><span>🗓️</span><a href="${gcalUrl}" target="_blank" rel="noopener noreferrer">Add to Google Calendar app ↗</a></div>` : ''}
         </div>
 
         <div class="gcal-detail-actions">
-          <button type="button" class="btn btn-primary btn-sm" onclick="planner.markCompleted('${safeId}')">✅ We Did This!</button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="planner.closeEventDetail(); planner.openScheduleModal('${safeEvId}', '${safeTitleJs}', '${safeId}')">✏️ Edit Time / Date</button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="planner.moveToBucketList('${safeId}')">💡 Bucket List</button>
+          ${isCompleted ? `
+            <button type="button" class="btn btn-primary btn-sm" onclick="planner.closeEventDetail(); planner.openReflectionModal('${safeId}')">✍️ Edit Memory</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="planner.closeEventDetail(); planner.redoMemoryDate('${safeId}')">🔁 Do Again</button>
+          ` : `
+            <button type="button" class="btn btn-primary btn-sm" onclick="planner.markCompleted('${safeId}')">✅ We Did This!</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="planner.closeEventDetail(); planner.openScheduleModal('${safeEvId}', '${safeTitleJs}', '${safeId}')">✏️ Edit Time / Date</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="planner.moveToBucketList('${safeId}')">💡 Bucket List</button>
+          `}
         </div>
       </div>
     `;
@@ -1146,6 +1794,7 @@ const planner = {
 
   /** Open Schedule Modal directly in "+ New Personal Event" create mode. */
   openNewEventModal(defaultDateStr) {
+    this.pendingRedoSource = null;
     const modal = document.getElementById('schedule-modal');
     if (!modal) return;
 
@@ -1186,6 +1835,7 @@ const planner = {
 
   /** Open Schedule Modal for scheduling/editing an existing catalog event or item. */
   openScheduleModal(eventId, eventTitle, plannerId = null) {
+    this.pendingRedoSource = null;
     const modal = document.getElementById('schedule-modal');
     if (!modal) return;
 
@@ -1249,6 +1899,7 @@ const planner = {
 
   /** Close Schedule / Create modal. */
   closeScheduleModal() {
+    this.pendingRedoSource = null;
     const modal = document.getElementById('schedule-modal');
     if (modal) modal.classList.add('hidden');
   },
@@ -1281,6 +1932,8 @@ const planner = {
     this.isSaving = true;
     try {
       if (!plannerId && !eventId) {
+        const redoMeta = this.pendingRedoSource || {};
+        this.pendingRedoSource = null;
         await this.addPersonalPlan({
           title: customTitle || 'New Event',
           scheduled_date: date,
@@ -1291,7 +1944,10 @@ const planner = {
           time_slot: slot,
           location: customLocation,
           notes,
-          budget
+          budget,
+          image_url: redoMeta.image_url || '',
+          category: redoMeta.category || 'Personal',
+          source_url: redoMeta.source_url || ''
         });
       } else if (plannerId) {
         const changes = {
@@ -1383,7 +2039,10 @@ const planner = {
     duration_mins = 90,
     all_day = false,
     color = 'blueberry',
-    budget = ''
+    budget = '',
+    image_url = '',
+    category = 'Personal',
+    source_url = ''
   }) {
     const cleanTitle = (title || '').trim();
     if (!cleanTitle) return null;
@@ -1398,9 +2057,10 @@ const planner = {
       event_id: personalId,
       title: cleanTitle,
       description: notes || '',
-      category: 'Personal',
+      category: category || 'Personal',
       location_name: location || '',
       location: location || '',
+      source_url: source_url || '',
       status: 'scheduled',
       scheduled_date: cleanDate,
       scheduled_time: resolvedTime,
@@ -1411,7 +2071,7 @@ const planner = {
       time_slot: time_slot || this.deriveSlotFromTime(resolvedTime),
       notes: notes || '',
       budget: budget || '',
-      image_url: '',
+      image_url: image_url || '',
       is_personal: true,
       created_by_uid: myUid,
       created_by_name: selfName,
@@ -1444,7 +2104,7 @@ const planner = {
     return res;
   },
 
-  /** Mark a scheduled item completed and archive it into Memories. */
+  /** Mark a scheduled item completed, archive into Memories, and invite reflection. */
   async markCompleted(id) {
     const changes = { status: 'completed', completed_at: new Date().toISOString() };
     await api.updatePlanner(id, changes);
@@ -1452,9 +2112,12 @@ const planner = {
       await firebaseService.updatePlannerItem(id, changes).catch(() => {});
     }
     this.closeEventDetail();
+    this.spotlightMemoryId = id;
+    this.switchView('memories');
     await this.loadPlanner();
     if (typeof discover !== 'undefined' && discover.loadEvents) discover.loadEvents(false);
-    if (typeof app !== 'undefined' && app.showToast) app.showToast('Saved to Couple Memories!', 'success');
+    if (typeof app !== 'undefined' && app.showToast) app.showToast('Saved to Couple Memories! Capture your highlight 💖', 'success');
+    this.openReflectionModal(id);
   },
 
   /** Move a scheduled event back into the unscheduled Bucket List. */

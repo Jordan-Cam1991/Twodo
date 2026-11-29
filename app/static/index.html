@@ -22,7 +22,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- App Styles -->
-  <link rel="stylesheet" href="css/style.css?v=7.1">
+  <link rel="stylesheet" href="css/style.css?v=7.2">
 
   <!-- Force Fresh Cache on Mobile & Safari -->
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -463,14 +463,35 @@
 
       <!-- Tab Content 4: Completed Couple Memories -->
       <div id="planner-section-memories" class="planner-sub-section hidden">
-        <div id="memories-list" class="scheduled-timeline">
-          <!-- Completed memory cards -->
+        <div id="memories-summary">
+          <!-- Couple Keepsake Hero, Stats & Memory Spotlight -->
         </div>
 
-        <div id="memories-empty" class="empty-state hidden">
-          <span class="empty-emoji">📸</span>
-          <h4>No completed date memories yet</h4>
-          <p>After you go on a scheduled date, tap <strong>We Did This!</strong> to save it here with your favourite memories.</p>
+        <div id="memories-filter-bar" class="memories-filter-bar hidden" role="tablist" aria-label="Filter memories by mood or rating">
+          <!-- Mood & rating filter pills -->
+        </div>
+
+        <div id="memories-list" class="memories-journal">
+          <!-- Completed memory cards grouped by month -->
+        </div>
+
+        <div id="memories-empty" class="memories-empty-keepsake empty-state hidden">
+          <div class="memories-empty-glow">
+            <span class="memories-empty-icon">📸</span>
+          </div>
+          <h4>Your Couple Memory Book starts here</h4>
+          <p>Turn finished dates into keepsakes you'll actually want to revisit — with star ratings, your favourite inside jokes, and 1-tap repeat dates.</p>
+
+          <div class="memories-empty-prompts" aria-hidden="true">
+            <span class="memories-sample-chip">⭐ Rate your date night</span>
+            <span class="memories-sample-chip">💭 Save an inside joke</span>
+            <span class="memories-sample-chip">🔁 Rebook favourites</span>
+          </div>
+
+          <div class="memories-empty-actions">
+            <button type="button" class="btn btn-primary btn-sm" onclick="planner.openLogPastMemoryModal()">+ Log a Past Date ✨</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="app.navigate('discover')">Browse Discover</button>
+          </div>
         </div>
       </div>
 
@@ -616,6 +637,92 @@
   <div id="gcal-detail-modal" class="modal-overlay hidden" onclick="if(event.target===this) planner.closeEventDetail()">
     <div class="modal-card gcal-detail-card" id="gcal-detail-body">
       <!-- Dynamically populated Google Calendar event details -->
+    </div>
+  </div>
+
+  <!-- COUPLE MEMORY REFLECTION MODAL -->
+  <div id="memory-reflection-modal" class="modal-overlay hidden" onclick="if(event.target===this) planner.closeReflectionModal()">
+    <div class="modal-card memory-modal-card">
+      <div class="modal-header memory-modal-header">
+        <div>
+          <span class="memory-modal-eyebrow">💖 Keepsake Journal</span>
+          <h3 id="mem-modal-heading">Capture This Memory</h3>
+        </div>
+        <button type="button" class="close-btn" onclick="planner.closeReflectionModal()">&times;</button>
+      </div>
+
+      <form id="memory-reflection-form" onsubmit="planner.submitReflection(event)">
+        <input type="hidden" id="mem-planner-id">
+        <input type="hidden" id="mem-rating" value="5">
+        <input type="hidden" id="mem-mood" value="romantic">
+        <input type="hidden" id="mem-prompt-label" value="Favourite moment">
+
+        <div id="mem-existing-banner" class="memory-existing-banner hidden">
+          <strong id="mem-existing-title">Date Memory</strong>
+          <span id="mem-existing-loc">Brisbane</span>
+        </div>
+
+        <div id="mem-new-fields">
+          <div class="form-group">
+            <label for="mem-title-input">What did you do together?</label>
+            <input type="text" id="mem-title-input" placeholder="e.g. Sunset Picnic at Kangaroo Point Cliffs">
+          </div>
+          <div class="form-group">
+            <label for="mem-location-input">Where was it? (optional)</label>
+            <input type="text" id="mem-location-input" placeholder="e.g. South Bank, Brisbane">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="mem-date-input">Date of Memory</label>
+          <input type="date" id="mem-date-input" required>
+        </div>
+
+        <div class="form-group">
+          <label>How was it together?</label>
+          <div id="mem-rating-row" class="memory-star-picker" role="group" aria-label="Memory rating">
+            <button type="button" class="mem-star-btn" data-star="1" onclick="planner.selectMemoryRating(1)" title="1 star">★</button>
+            <button type="button" class="mem-star-btn" data-star="2" onclick="planner.selectMemoryRating(2)" title="2 stars">★</button>
+            <button type="button" class="mem-star-btn" data-star="3" onclick="planner.selectMemoryRating(3)" title="3 stars">★</button>
+            <button type="button" class="mem-star-btn" data-star="4" onclick="planner.selectMemoryRating(4)" title="4 stars">★</button>
+            <button type="button" class="mem-star-btn active" data-star="5" onclick="planner.selectMemoryRating(5)" title="5 stars">★</button>
+            <span id="mem-rating-caption" class="mem-rating-caption">5/5 · Unforgettable</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>What was the vibe?</label>
+          <div id="mem-mood-row" class="memory-mood-picker">
+            <button type="button" class="mem-mood-pill active" data-mood="romantic" onclick="planner.selectMemoryMood('romantic')">💖 Romantic</button>
+            <button type="button" class="mem-mood-pill" data-mood="laughs" onclick="planner.selectMemoryMood('laughs')">😂 Laughs</button>
+            <button type="button" class="mem-mood-pill" data-mood="adventure" onclick="planner.selectMemoryMood('adventure')">🌿 Adventure</button>
+            <button type="button" class="mem-mood-pill" data-mood="cosy" onclick="planner.selectMemoryMood('cosy')">☕ Cosy</button>
+            <button type="button" class="mem-mood-pill" data-mood="foodie" onclick="planner.selectMemoryMood('foodie')">🍽️ Foodie</button>
+            <button type="button" class="mem-mood-pill" data-mood="special" onclick="planner.selectMemoryMood('special')">✨ Special</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="mem-highlight-input">Favourite Moment or Inside Joke</label>
+          <div id="mem-prompt-chips" class="memory-prompt-chips">
+            <button type="button" class="mem-prompt-chip active" data-prompt="Favourite moment" onclick="planner.selectMemoryPrompt('Favourite moment')">✨ Best moment</button>
+            <button type="button" class="mem-prompt-chip" data-prompt="Inside joke" onclick="planner.selectMemoryPrompt('Inside joke')">🤫 Inside joke</button>
+            <button type="button" class="mem-prompt-chip" data-prompt="Food highlight" onclick="planner.selectMemoryPrompt('Food highlight')">🍷 Food / drink hit</button>
+            <button type="button" class="mem-prompt-chip" data-prompt="Would do again" onclick="planner.selectMemoryPrompt('Would do again')">🔁 Would we go back?</button>
+          </div>
+          <input type="text" id="mem-highlight-input" maxlength="160" placeholder="e.g. Sharing tiramisu in the rain & laughing the whole walk back">
+        </div>
+
+        <div class="form-group">
+          <label for="mem-notes-input">Journal Reflection (optional)</label>
+          <textarea id="mem-notes-input" rows="3" placeholder="Anything else you want Future Emma &amp; Jordan to remember about this date..."></textarea>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="planner.closeReflectionModal()">Cancel</button>
+          <button type="submit" id="mem-submit-btn" class="btn btn-primary">Save Memory 💖</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -1068,13 +1175,13 @@
 
   <!-- App Scripts -->
   <script src="js/firebase-config.js?v=5.2"></script>
-  <script src="js/firebase-service.js?v=7.2"></script>
+  <script src="js/firebase-service.js?v=7.3"></script>
   <script src="js/notifications.js?v=7.2"></script>
   <script src="js/auth-ui.js?v=6.1"></script>
   <script src="js/events_data.js?v=7.1"></script>
-  <script src="js/api.js?v=7.4"></script>
+  <script src="js/api.js?v=7.5"></script>
   <script src="js/discover.js?v=7.3"></script>
-  <script src="js/planner.js?v=7.3"></script>
+  <script src="js/planner.js?v=7.4"></script>
   <script src="js/app.js?v=7.2"></script>
 </body>
 </html>
