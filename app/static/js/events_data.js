@@ -7,25 +7,25 @@ window.EVENTS_CATALOG_META = {
   "ongoing_count": 344,
   "dated_count": 1766,
   "areas": {
-    "Brisbane CBD & Riverfront": 907,
-    "Fortitude Valley & James St": 234,
-    "Paddington, Rosalie & Milton": 162,
-    "Bayside, Manly & Redcliffe": 146,
-    "Mt Coot-tha & Western Suburbs": 123,
-    "Woolloongabba & Kangaroo Point": 119,
-    "Sunnybank & South": 106,
-    "Inner North & Enoggera": 69,
+    "Brisbane CBD & Riverfront": 857,
+    "Fortitude Valley & James St": 235,
+    "Bayside, Manly & Redcliffe": 144,
+    "Paddington, Rosalie & Milton": 131,
+    "Mt Coot-tha & Western Suburbs": 124,
+    "Woolloongabba & Kangaroo Point": 121,
+    "Inner North & Enoggera": 113,
+    "Sunnybank & South": 104,
     "New Farm, Teneriffe & Newstead": 46,
     "South Bank & Fish Lane": 39,
     "Bulimba & Hawthorne": 38,
-    "Gold Coast & Burleigh": 35,
+    "Hamilton, Ascot & Northshore": 36,
+    "Gold Coast & Burleigh": 34,
+    "Logan & Southern Suburbs": 24,
     "West End & Highgate Hill": 24,
-    "Logan & Southern Suburbs": 22,
     "Ipswich & Greater West": 14,
     "Sunshine Coast & Noosa": 11,
-    "Islands, Coast & Hinterland": 7,
-    "At Home (Stay-In)": 6,
-    "Hamilton, Ascot & Northshore": 2
+    "Islands, Coast & Hinterland": 9,
+    "At Home (Stay-In)": 6
   },
   "categories": {
     "Outdoor & Adventure": 590,
@@ -155,7 +155,7 @@ const PRELOADED_EVENTS = [
       "Date Night",
       "Indoor"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-qpac-qpac-discovery-tour-2026-11-20-8c3ef3",
@@ -363,7 +363,7 @@ const PRELOADED_EVENTS = [
       "Sit Down Comedy Club",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Woolloongabba & Kangaroo Point"
   },
   {
     "id": "live-craft-saint-etienne-2026-11-29-c29230",
@@ -1355,7 +1355,7 @@ const PRELOADED_EVENTS = [
       "Sit Down Comedy Club",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Woolloongabba & Kangaroo Point"
   },
   {
     "id": "live-sqld-amv-track-series-2026-12-06-25739a",
@@ -1688,7 +1688,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill Hotel",
       "Eatons Hill"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-sqld-belmont-state-school-year-6-graduation-2026-12-10-0aa242",
@@ -1850,7 +1850,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill Hotel",
       "Eatons Hill"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-sdcc-christmas-double-feature-2026-12-11-40a74c",
@@ -1966,7 +1966,7 @@ const PRELOADED_EVENTS = [
       "Markets & Pop-Ups",
       "Budget"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-sdcc-hey-felicia-christmas-drag-spectacular-2026-12-12-7b1809",
@@ -2177,7 +2177,7 @@ const PRELOADED_EVENTS = [
       "Sit Down Comedy Club",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Woolloongabba & Kangaroo Point"
   },
   {
     "id": "live-craft-bayker-blankenship-2026-12-13-d38e8f",
@@ -2460,7 +2460,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill Hotel",
       "Eatons Hill"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-ehh-kids-christmas-workshop-2026-12-15-968d13",
@@ -2482,7 +2482,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill Hotel",
       "Eatons Hill"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-bec-wwe-live-tour-2026-12-15-82bccc",
@@ -2577,7 +2577,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill Hotel",
       "Eatons Hill"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-sqld-swimming-queensland-2026-hancock-prospecti-2026-12-17-491f6e",
@@ -2739,7 +2739,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill Hotel",
       "Eatons Hill"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-ehh-grinspoon-grand-ballroom-celebrates-15-yea-2026-12-18-6d1c22",
@@ -2761,7 +2761,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill Hotel",
       "Eatons Hill"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-sdcc-christmas-double-feature-2026-12-18-c9ccee",
@@ -2974,7 +2974,7 @@ const PRELOADED_EVENTS = [
       "Sit Down Comedy Club",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Woolloongabba & Kangaroo Point"
   },
   {
     "id": "live-sqld-diving-queensland-bcc-chillout-2026-12-21-4b009a",
@@ -3612,7 +3612,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill Hotel",
       "Eatons Hill"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-sdcc-friendlyjordies-the-end-of-the-world-the-s-2027-01-21-10e655",
@@ -3679,7 +3679,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill Hotel",
       "Eatons Hill"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-bec-brisbane-bullets-v-melbourne-united-2027-01-23-9c8f00",
@@ -3770,7 +3770,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill Hotel",
       "Eatons Hill"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-craft-josh-wolf-2027-01-27-d2a42c",
@@ -3980,7 +3980,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill Hotel",
       "Eatons Hill"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-sdcc-steve-hofstetter-i-m-not-running-2027-01-31-eeeb70",
@@ -4095,7 +4095,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill Hotel",
       "Eatons Hill"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-sqld-swimming-queensland-2027-hancock-prospecti-2027-02-06-4dde9b",
@@ -4187,7 +4187,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill Hotel",
       "Eatons Hill"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-sqld-swimming-queensland-2027-hancock-prospecti-2027-02-07-624083",
@@ -4678,7 +4678,7 @@ const PRELOADED_EVENTS = [
       "Fortitude Valley",
       "Live Music"
     ],
-    "area": "Sunnybank & South"
+    "area": "Fortitude Valley & James St"
   },
   {
     "id": "live-sdcc-dr-hilary-okello-hilarious-2027-02-19-8dfa23",
@@ -5450,7 +5450,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill Hotel",
       "Eatons Hill"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-sqld-brisbane-roar-fc-v-adelaide-united-2027-03-14-4f1543",
@@ -6270,7 +6270,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill Hotel",
       "Eatons Hill"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-sqld-brisbane-lions-v-gws-giants-2027-04-18-d97899",
@@ -6740,7 +6740,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill Hotel",
       "Eatons Hill"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-sqld-gold-coast-suns-v-essendon-2027-05-08-facfb4",
@@ -7116,7 +7116,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill",
       "Late Night"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-sqld-queensland-reds-v-hurricanes-2027-05-29-b485d6",
@@ -8323,7 +8323,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill Hotel",
       "Eatons Hill"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-craft-thomas-anders-2027-09-29-f11359",
@@ -8678,7 +8678,7 @@ const PRELOADED_EVENTS = [
       "Eatons Hill Hotel",
       "Eatons Hill"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-bph-banksia-prize-2026-2027-11-13-d35952",
@@ -9559,7 +9559,7 @@ const PRELOADED_EVENTS = [
       "Music & Concerts",
       "Eatons Hill Hotel"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-sk-pub-choir-2026-12-10-26f248",
@@ -10258,7 +10258,7 @@ const PRELOADED_EVENTS = [
     "tags": [
       "Music & Concerts"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Logan & Southern Suburbs"
   },
   {
     "id": "live-sk-bensley-2026-12-27-c448d2",
@@ -10914,7 +10914,7 @@ const PRELOADED_EVENTS = [
       "Music & Concerts",
       "Eatons Hill Hotel"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-sk-flamingo-pier-2027-01-22-cdba49",
@@ -11347,7 +11347,7 @@ const PRELOADED_EVENTS = [
       "Music & Concerts",
       "Eatons Hill Hotel"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-sk-corrella-2027-01-31-d8ca7a",
@@ -13254,7 +13254,7 @@ const PRELOADED_EVENTS = [
       "Indoor",
       "Late Night"
     ],
-    "area": "New Farm, Teneriffe & Newstead"
+    "area": "Bayside, Manly & Redcliffe"
   },
   {
     "id": "special-crowded-house-brisbane",
@@ -13703,7 +13703,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Markets"
     ],
-    "area": "Inner North & Enoggera"
+    "area": "Brisbane CBD & Riverfront"
   },
   {
     "id": "live-council-203638522",
@@ -14269,7 +14269,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Late Night"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-210627410",
@@ -15252,7 +15252,7 @@ const PRELOADED_EVENTS = [
     "tags": [
       "Budget"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-205827991",
@@ -15355,7 +15355,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Late Night"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-202851347",
@@ -15497,7 +15497,7 @@ const PRELOADED_EVENTS = [
     "tags": [
       "Romantic"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-203014164",
@@ -16061,7 +16061,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-203393971",
@@ -17682,7 +17682,7 @@ const PRELOADED_EVENTS = [
     "tags": [
       "Budget"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-200529043",
@@ -17702,7 +17702,7 @@ const PRELOADED_EVENTS = [
     "tags": [
       "Romantic"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-202759718",
@@ -18056,7 +18056,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-202433214",
@@ -18327,7 +18327,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-203463426",
@@ -18779,7 +18779,7 @@ const PRELOADED_EVENTS = [
     "tags": [
       "Budget"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-203874497",
@@ -18923,7 +18923,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-197789385",
@@ -19232,7 +19232,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-194328687",
@@ -19583,7 +19583,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Late Night"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-195058987",
@@ -19873,7 +19873,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Outdoors"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-203632812",
@@ -20348,7 +20348,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-210876712",
@@ -20412,7 +20412,7 @@ const PRELOADED_EVENTS = [
       "Outdoors",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-194328688",
@@ -20833,7 +20833,7 @@ const PRELOADED_EVENTS = [
     "tags": [
       "Romantic"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-209951038",
@@ -21000,7 +21000,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Late Night"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-213788319",
@@ -21124,7 +21124,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Markets"
     ],
-    "area": "Inner North & Enoggera"
+    "area": "Brisbane CBD & Riverfront"
   },
   {
     "id": "live-council-203638572",
@@ -21754,7 +21754,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Late Night"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-207255130",
@@ -22819,7 +22819,7 @@ const PRELOADED_EVENTS = [
     "tags": [
       "Budget"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-213006334",
@@ -22943,7 +22943,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Late Night"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-202851348",
@@ -23105,7 +23105,7 @@ const PRELOADED_EVENTS = [
     "tags": [
       "Romantic"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-203014165",
@@ -24020,7 +24020,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-213006335",
@@ -24925,7 +24925,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-202429111",
@@ -25517,7 +25517,7 @@ const PRELOADED_EVENTS = [
     "tags": [
       "Budget"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-200529044",
@@ -25537,7 +25537,7 @@ const PRELOADED_EVENTS = [
     "tags": [
       "Romantic"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-202759719",
@@ -26800,7 +26800,7 @@ const PRELOADED_EVENTS = [
     "tags": [
       "Budget"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-203874498",
@@ -27213,7 +27213,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-194328694",
@@ -27628,7 +27628,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Late Night"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-195058990",
@@ -28627,7 +28627,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Late Night"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-194336525",
@@ -28833,7 +28833,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Markets"
     ],
-    "area": "Inner North & Enoggera"
+    "area": "Brisbane CBD & Riverfront"
   },
   {
     "id": "live-council-189248358",
@@ -29371,7 +29371,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Late Night"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-213788326",
@@ -30562,7 +30562,7 @@ const PRELOADED_EVENTS = [
       "Live Music",
       "Outdoors"
     ],
-    "area": "Sunnybank & South"
+    "area": "Paddington, Rosalie & Milton"
   },
   {
     "id": "live-council-213006341",
@@ -30707,7 +30707,7 @@ const PRELOADED_EVENTS = [
       "Romantic",
       "Budget"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-188136521",
@@ -30828,7 +30828,7 @@ const PRELOADED_EVENTS = [
     "tags": [
       "Romantic"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-204894421",
@@ -31120,7 +31120,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-208243078",
@@ -31330,7 +31330,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-210268082",
@@ -31622,7 +31622,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-210188817",
@@ -33679,7 +33679,7 @@ const PRELOADED_EVENTS = [
     "tags": [
       "Romantic"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-204260005",
@@ -33967,7 +33967,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-194328700",
@@ -34217,7 +34217,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-194726567",
@@ -34753,7 +34753,7 @@ const PRELOADED_EVENTS = [
     "tags": [
       "Budget"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-201594583",
@@ -34917,7 +34917,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-204716166",
@@ -35101,7 +35101,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-194328701",
@@ -35373,7 +35373,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-213009407",
@@ -35497,7 +35497,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Late Night"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-195058993",
@@ -36036,7 +36036,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-213009393",
@@ -36119,7 +36119,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-209943796",
@@ -36202,7 +36202,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Late Night"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-213244987",
@@ -36387,7 +36387,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Markets"
     ],
-    "area": "Inner North & Enoggera"
+    "area": "Brisbane CBD & Riverfront"
   },
   {
     "id": "live-council-214104775",
@@ -36661,7 +36661,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Late Night"
     ],
-    "area": "Paddington, Rosalie & Milton"
+    "area": "Hamilton, Ascot & Northshore"
   },
   {
     "id": "live-council-213223277",
@@ -36993,7 +36993,7 @@ const PRELOADED_EVENTS = [
       "Budget",
       "Indoor"
     ],
-    "area": "Brisbane CBD & Riverfront"
+    "area": "Inner North & Enoggera"
   },
   {
     "id": "live-council-213009408",
@@ -37661,7 +37661,7 @@ const PRELOADED_EVENTS = [
     "is_custom": 0,
     "created_at": "2026-11-03T19:44:19.182231",
     "ongoing": true,
-    "area": "Paddington, Rosalie & Milton",
+    "area": "Hamilton, Ascot & Northshore",
     "location": "Hamilton & Ascot, Brisbane"
   },
   {
@@ -37692,7 +37692,7 @@ const PRELOADED_EVENTS = [
     "is_custom": 0,
     "created_at": "2026-11-03T19:44:19.182231",
     "ongoing": true,
-    "area": "Woolloongabba & Kangaroo Point",
+    "area": "New Farm, Teneriffe & Newstead",
     "location": "Woolloongabba & Kangaroo Point"
   },
   {
@@ -38642,7 +38642,7 @@ const PRELOADED_EVENTS = [
     "is_custom": 0,
     "created_at": "2026-11-03T20:56:42.941961",
     "ongoing": true,
-    "area": "Bayside, Manly & Redcliffe",
+    "area": "Islands, Coast & Hinterland",
     "location": "Bayside & Peninsula, Brisbane"
   },
   {
@@ -39637,7 +39637,7 @@ const PRELOADED_EVENTS = [
     "is_custom": 0,
     "created_at": "2026-11-03T21:18:01.136227",
     "ongoing": true,
-    "area": "Paddington, Rosalie & Milton",
+    "area": "Hamilton, Ascot & Northshore",
     "location": "Hamilton & Ascot, Brisbane"
   },
   {
@@ -40097,7 +40097,7 @@ const PRELOADED_EVENTS = [
     "is_custom": 0,
     "created_at": "2026-11-03T21:23:21.198275",
     "ongoing": true,
-    "area": "Bayside, Manly & Redcliffe",
+    "area": "Islands, Coast & Hinterland",
     "location": "Bayside & Peninsula, Brisbane"
   },
   {
@@ -40975,7 +40975,7 @@ const PRELOADED_EVENTS = [
     "is_custom": 0,
     "created_at": "2026-11-03T21:23:21.198275",
     "ongoing": true,
-    "area": "Bayside, Manly & Redcliffe",
+    "area": "Mt Coot-tha & Western Suburbs",
     "location": "Bayside & Peninsula, Brisbane"
   },
   {
@@ -42758,7 +42758,7 @@ const PRELOADED_EVENTS = [
     "is_custom": 0,
     "created_at": "2026-11-03T21:23:21.198275",
     "ongoing": true,
-    "area": "Woolloongabba & Kangaroo Point",
+    "area": "Hamilton, Ascot & Northshore",
     "location": "Woolloongabba & Kangaroo Point"
   },
   {
@@ -44268,7 +44268,7 @@ const PRELOADED_EVENTS = [
     "is_custom": 0,
     "created_at": "2026-11-04T09:59:47.763470",
     "ongoing": true,
-    "area": "Inner North & Enoggera",
+    "area": "Brisbane CBD & Riverfront",
     "location": "Inner North, Brisbane"
   },
   {
@@ -45820,7 +45820,7 @@ const PRELOADED_EVENTS = [
     "is_custom": 0,
     "created_at": "2026-11-06T09:00:00",
     "ongoing": false,
-    "area": "Paddington, Rosalie & Milton",
+    "area": "Hamilton, Ascot & Northshore",
     "location": "Hamilton & Ascot, Brisbane"
   },
   {
@@ -45852,7 +45852,7 @@ const PRELOADED_EVENTS = [
     "is_custom": 0,
     "created_at": "2026-11-06T09:00:00",
     "ongoing": false,
-    "area": "Paddington, Rosalie & Milton",
+    "area": "Hamilton, Ascot & Northshore",
     "location": "Hamilton & Ascot, Brisbane"
   },
   {
@@ -45948,7 +45948,7 @@ const PRELOADED_EVENTS = [
     "is_custom": 0,
     "created_at": "2026-11-06T09:00:00",
     "ongoing": false,
-    "area": "Paddington, Rosalie & Milton",
+    "area": "Hamilton, Ascot & Northshore",
     "location": "Hamilton & Ascot, Brisbane"
   },
   {
@@ -45980,7 +45980,7 @@ const PRELOADED_EVENTS = [
     "is_custom": 0,
     "created_at": "2026-11-06T09:00:00",
     "ongoing": false,
-    "area": "Paddington, Rosalie & Milton",
+    "area": "Hamilton, Ascot & Northshore",
     "location": "Hamilton & Ascot, Brisbane"
   },
   {
@@ -46172,7 +46172,7 @@ const PRELOADED_EVENTS = [
     "is_custom": 0,
     "created_at": "2026-11-06T09:00:00",
     "ongoing": false,
-    "area": "Gold Coast & Burleigh",
+    "area": "Hamilton, Ascot & Northshore",
     "location": "Hamilton & Ascot, Brisbane"
   },
   {
@@ -46492,7 +46492,7 @@ const PRELOADED_EVENTS = [
     "is_custom": 0,
     "created_at": "2026-11-06T09:00:00",
     "ongoing": false,
-    "area": "Paddington, Rosalie & Milton",
+    "area": "Hamilton, Ascot & Northshore",
     "location": "Hamilton & Ascot, Brisbane"
   },
   {
@@ -46751,7 +46751,7 @@ const PRELOADED_EVENTS = [
     "insider_tip": "Off-peak before 4pm works out to about $15pp.",
     "is_custom": 0,
     "created_at": "2026-11-06T09:00:00",
-    "area": "Brisbane CBD & Riverfront",
+    "area": "Logan & Southern Suburbs",
     "location": "Brisbane CBD"
   },
   {
@@ -47693,7 +47693,7 @@ const PRELOADED_EVENTS = [
     "insider_tip": "Weekdays before 4pm are cheapest.",
     "is_custom": 0,
     "created_at": "2026-11-06T09:00:00",
-    "area": "Brisbane CBD & Riverfront",
+    "area": "Inner North & Enoggera",
     "location": "Brisbane CBD"
   },
   {

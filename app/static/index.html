@@ -22,7 +22,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- App Styles -->
-  <link rel="stylesheet" href="css/style.css?v=7.2">
+  <link rel="stylesheet" href="css/style.css?v=7.3">
 
   <!-- Force Fresh Cache on Mobile & Safari -->
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -262,13 +262,20 @@
         </button>
       </div>
 
-      <!-- Quick Context Pills -->
+      <!-- Quick Filter Rail: Unified Filters Sheet + 1-Tap Instant Chips -->
       <div class="discover-unified-bar">
-        <div class="discover-quick-filters">
+        <div class="discover-quick-filters" id="discover-quick-filters">
+          <button type="button" class="quick-context-pill filter-trigger-pill" id="btn-all-filters" onclick="discover.openFilterModal('all')" title="Open all filters">
+            <span>🎚️ Filters</span>
+            <span class="filter-count-badge hidden" id="all-filters-badge">0</span>
+          </button>
           <button type="button" class="quick-context-pill" id="mood-chip-date" onclick="discover.onDateChipClick()" title="Filter special events by date">
             📅 <span id="date-chip-label">This Week</span> ▾
           </button>
-          <button type="button" class="quick-context-pill" id="mood-chip-suburb" onclick="discover.openFilterModal('suburb')" title="Filter by Suburb">
+          <div id="discover-instant-chips" class="discover-instant-chips">
+            <!-- Mode-specific 1-tap chips rendered dynamically -->
+          </div>
+          <button type="button" class="quick-context-pill" id="mood-chip-suburb" onclick="discover.openFilterModal('suburb')" title="Filter by Suburb or Area">
             📍 <span id="suburb-chip-label">South East QLD</span> ▾
           </button>
           <button type="button" class="btn-concierge-pill" onclick="discover.openConcierge()" title="Get 3 hand-picked date ideas">
@@ -314,10 +321,10 @@
         <div id="discover-sub-intent-bar" class="sub-intent-bar hidden"></div>
       </div>
 
-      <!-- Minimal Filter Status Bar (Only visible when filtered) -->
+      <!-- Dismissible Active Filter Chips Bar (Only visible when filtered) -->
       <div id="active-filter-pill-bar" class="active-filter-pill-bar hidden">
-        <span class="active-filter-summary" id="active-filter-summary">Filtered</span>
-        <button type="button" class="btn-clear-filter-pill" onclick="discover.resetFilters()" title="Reset to all">✕ Reset</button>
+        <div class="active-filter-summary" id="active-filter-summary"></div>
+        <button type="button" class="btn-clear-filter-pill" onclick="discover.resetFilters()" title="Clear all active filters">Clear all</button>
       </div>
 
       <!-- Events Grid -->
@@ -1100,12 +1107,18 @@
       <!-- Header -->
       <div class="filter-modal-header">
         <div class="filter-modal-header-left">
-          <span class="filter-modal-header-icon" id="filter-modal-icon">📍</span>
+          <span class="filter-modal-header-icon" id="filter-modal-icon">🎚️</span>
           <div>
-            <h3 id="filter-modal-title">Where in Brisbane?</h3>
+            <h3 id="filter-modal-title">Filters</h3>
+            <div id="filter-modal-sub" class="filter-modal-sub">Narrow down by when, where, price &amp; vibe</div>
           </div>
         </div>
         <button type="button" class="close-btn" onclick="discover.closeFilterModal()" title="Close">✕</button>
+      </div>
+
+      <!-- Unified Sheet Section Switcher -->
+      <div id="filter-modal-tabs" class="filter-modal-tabs">
+        <!-- Rendered dynamically by discover.renderModalTabs() -->
       </div>
 
       <!-- Purpose-Built Interactive Body (Date Calendar Grid OR Suburb Precinct Grid) -->
@@ -1179,8 +1192,8 @@
   <script src="js/notifications.js?v=7.2"></script>
   <script src="js/auth-ui.js?v=6.1"></script>
   <script src="js/events_data.js?v=7.1"></script>
-  <script src="js/api.js?v=7.6"></script>
-  <script src="js/discover.js?v=7.4"></script>
+  <script src="js/api.js?v=7.7"></script>
+  <script src="js/discover.js?v=7.5"></script>
   <script src="js/planner.js?v=7.4"></script>
   <script src="js/app.js?v=7.2"></script>
 </body>

@@ -14,6 +14,9 @@ const discover = {
   activeDateRange: 'this_week', // Default in Special Events: show this week's events
   defaultDateRange: 'this_week',
   selectedDates: [], // YYYY-MM-DD list when multiple specific days are picked in the Date modal
+  priceTier: 'any', // 'any' | 'free' | 'budget'
+  sortBy: 'recommended', // 'recommended' | 'soonest' | 'free_first'
+  currentMood: 'all',
   activeFilter: 'all',
   customStart: null,
   customEnd: null,
@@ -198,6 +201,44 @@ const discover = {
       dateBtn.classList.toggle('hidden', mode !== 'special');
     }
 
+    // 2b. Render instant 1-tap quick chips for the active mode
+    const instantEl = document.getElementById('discover-instant-chips');
+    if (instantEl) {
+      if (mode === 'special') {
+        const isToday = this.activeDateRange === 'day_0' || this.activeDateRange === 'today';
+        const isTmrw = this.activeDateRange === 'day_1' || this.activeDateRange === 'tomorrow';
+        const isWknd = this.activeDateRange === 'this_weekend';
+        const isFree = this.priceTier === 'free';
+        instantEl.innerHTML = `
+          <button type="button" class="quick-context-pill is-instant ${isToday ? 'active' : ''}" onclick="discover.toggleQuickDate('day_0')">🔥 Today</button>
+          <button type="button" class="quick-context-pill is-instant ${isTmrw ? 'active' : ''}" onclick="discover.toggleQuickDate('day_1')">🌅 Tomorrow</button>
+          <button type="button" class="quick-context-pill is-instant ${isWknd ? 'active' : ''}" onclick="discover.toggleQuickDate('this_weekend')">🥂 Weekend</button>
+          <button type="button" class="quick-context-pill is-instant ${isFree ? 'active' : ''}" onclick="discover.toggleQuickPrice('free')">🆓 Free</button>
+        `;
+      } else {
+        const isFree = this.priceTier === 'free';
+        const isBudget = this.priceTier === 'budget';
+        const hasVibe = v => this.selectedVibes.includes(v);
+        instantEl.innerHTML = `
+          <button type="button" class="quick-context-pill is-instant ${isFree ? 'active' : ''}" onclick="discover.toggleQuickPrice('free')">🆓 Free</button>
+          <button type="button" class="quick-context-pill is-instant ${isBudget ? 'active' : ''}" onclick="discover.toggleQuickPrice('budget')">⚡ ≤$30</button>
+          <button type="button" class="quick-context-pill is-instant ${hasVibe('Romantic') ? 'active' : ''}" onclick="discover.toggleQuickVibe('Romantic')">🕯️ Romantic</button>
+          <button type="button" class="quick-context-pill is-instant ${hasVibe('Indoor') ? 'active' : ''}" onclick="discover.toggleQuickVibe('Indoor')">🌧️ Indoor</button>
+          <button type="button" class="quick-context-pill is-instant ${hasVibe('Late Night') ? 'active' : ''}" onclick="discover.toggleQuickVibe('Late Night')">🌙 Past 8pm</button>
+        `;
+      }
+    }
+
+    // 2c. Update unified Filters trigger badge count
+    const extraFilterCount = this.getActiveExtraFilterCount();
+    const filterBtn = document.getElementById('btn-all-filters');
+    const filterBadge = document.getElementById('all-filters-badge');
+    if (filterBtn) filterBtn.classList.toggle('active', extraFilterCount > 0);
+    if (filterBadge) {
+      filterBadge.textContent = String(extraFilterCount);
+      filterBadge.classList.toggle('hidden', extraFilterCount === 0);
+    }
+
     // 3. Update search placeholder to match active mode
     const placeholder = mode === 'special'
       ? 'Search concerts, live sports, comedy, shows...'
@@ -266,15 +307,29 @@ const discover = {
       selected_dates: mode === 'special' ? baseFilter.selected_dates : null
     });
 
-    const html = def.subs.map(sub => {
+    const countedSubs = def.subs.map(sub => {
       const count = (sub.id === 'all')
         ? modePool.length
         : modePool.filter(ev => api.matchEventIntent(ev, this.activeIntent, sub.id)).length;
+      return { ...sub, count };
+    });
+
+    // Omit dead-end 0-count sub-pills unless currently selected
+    const visibleSubs = countedSubs.filter(sub => sub.id === 'all' || sub.count > 0 || sub.id === this.activeSubIntent);
+    if (visibleSubs.length <= 1) {
+      if (bar) {
+        bar.classList.add('hidden');
+        bar.innerHTML = '';
+      }
+      return;
+    }
+
+    const html = visibleSubs.map(sub => {
       const isActive = this.activeSubIntent === sub.id;
       return `
         <button type="button" class="sub-intent-pill ${isActive ? 'active' : ''}" onclick="discover.setSubIntent('${sub.id}')">
           <span>${sub.label}</span>
-          <span class="sub-intent-count">${count}</span>
+          <span class="sub-intent-count">${sub.count}</span>
         </button>
       `;
     }).join('');
@@ -335,12 +390,13 @@ const discover = {
   },
 
   // Pop-up Filter Modal State
-  currentModalType: null, // 'date' | 'suburb' | 'vibe' | 'category'
+  currentModalType: null, // 'all' | 'date' | 'suburb' | 'vibe' | 'category'
   modalSelectedSet: new Set(),
+  draftState: null,
 
   suburbRegions: [
     { id: 'all', label: '🗺️ All South East QLD', suburbs: [] },
-    { id: 'brisbane', label: '🏙️ Brisbane', suburbs: ['Fortitude Valley', 'South Bank', 'West End', 'Brisbane CBD', 'New Farm', 'Paddington', 'Woolloongabba', 'Bulimba', 'Hamilton', 'Sunnybank', 'Inner North', 'Bayside', 'Mount Coot-tha'] },
+    { id: 'brisbane', label: '🏙️ All Brisbane', suburbs: ['Brisbane'] },
     { id: 'gold_coast', label: '🏄 Gold Coast', suburbs: ['Gold Coast'] },
     { id: 'sunshine_coast', label: '🏖️ Sunshine Coast', suburbs: ['Sunshine Coast'] },
     { id: 'ipswich', label: '🚂 Ipswich & West', suburbs: ['Ipswich'] },
@@ -351,6 +407,15 @@ const discover = {
 
   // Filter Catalog Configurations
   filterDefinitions: {
+    all: {
+      type: 'all',
+      title: 'Filters',
+      icon: '🎚️',
+      subtitle: 'Refine by when, where, price & vibe',
+      allLabel: '✨ Reset All Filters',
+      isMulti: true,
+      options: []
+    },
     date: {
       type: 'date',
       title: 'When are you going?',
@@ -648,6 +713,8 @@ const discover = {
       category: this.selectedCategories.length > 0 ? this.selectedCategories.join(',') : 'All',
       suburb: this.selectedSuburbs.length > 0 ? this.selectedSuburbs.join(',') : 'All',
       vibe: this.selectedVibes.length > 0 ? this.selectedVibes.join(',') : 'All',
+      price_tier: this.priceTier || 'any',
+      sort_by: this.sortBy || 'recommended',
       search: searchVal,
       filter: this.activeFilter || 'all',
       date_range: isMulti ? 'multi_days' : (bounds ? 'custom' : 'all'),
@@ -1048,56 +1115,145 @@ const discover = {
     this.loadEvents(false);
   },
 
+  /** Count non-default filters for the 🎚️ Filters pill badge. */
+  getActiveExtraFilterCount() {
+    let count = 0;
+    if (this.activeFeedMode === 'special' && !this.isDefaultDate()) count += 1;
+    if (this.selectedSuburbs && this.selectedSuburbs.length > 0) count += 1;
+    if (this.priceTier && this.priceTier !== 'any') count += 1;
+    if (this.selectedVibes && this.selectedVibes.length > 0) count += this.selectedVibes.length;
+    if (this.selectedCategories && this.selectedCategories.length > 0) count += this.selectedCategories.length;
+    if (this.sortBy && this.sortBy !== 'recommended') count += 1;
+    return count;
+  },
+
+  /** 1-tap date toggle for quick-filter rail ('day_0' | 'day_1' | 'this_weekend'). */
+  toggleQuickDate(presetId) {
+    if (this.activeFeedMode !== 'special') {
+      this.activeFeedMode = 'special';
+    }
+    const norm = this.normalizeDateOptionId(presetId);
+    const curNorm = this.normalizeDateOptionId(this.activeDateRange);
+    const willClear = curNorm === norm && (this.selectedDates || []).length === 0;
+    this.activeDateRange = willClear ? (this.defaultDateRange || 'this_week') : norm;
+    this.selectedDates = [];
+    this.customStart = null;
+    this.customEnd = null;
+    this.currentPage = 1;
+    this.updateFilterHeaderBadges();
+    this.loadEvents(false);
+  },
+
+  /** 1-tap price tier toggle ('free' | 'budget'). */
+  toggleQuickPrice(tier) {
+    this.priceTier = (this.priceTier === tier) ? 'any' : tier;
+    this.currentPage = 1;
+    this.updateFilterHeaderBadges();
+    this.loadEvents(false);
+  },
+
+  /** 1-tap vibe chip toggle ('Romantic' | 'Indoor' | 'Late Night' | etc.). */
+  toggleQuickVibe(vibeId) {
+    if (!Array.isArray(this.selectedVibes)) this.selectedVibes = [];
+    if (this.selectedVibes.includes(vibeId)) {
+      this.selectedVibes = this.selectedVibes.filter(v => v !== vibeId);
+    } else {
+      this.selectedVibes = [...this.selectedVibes, vibeId];
+    }
+    this.currentPage = 1;
+    this.updateFilterHeaderBadges();
+    this.loadEvents(false);
+  },
+
+  /** Remove one individual active filter pill without resetting all other filters. */
+  clearSingleFilter(kind, value = '') {
+    if (kind === 'intent') {
+      this.activeIntent = 'all';
+      this.activeSubIntent = 'all';
+    } else if (kind === 'date') {
+      this.activeDateRange = this.defaultDateRange || 'this_week';
+      this.selectedDates = [];
+      this.customStart = null;
+      this.customEnd = null;
+    } else if (kind === 'suburb') {
+      this.selectedSuburbs = value
+        ? this.selectedSuburbs.filter(s => s !== value)
+        : [];
+    } else if (kind === 'price') {
+      this.priceTier = 'any';
+    } else if (kind === 'vibe') {
+      this.selectedVibes = value
+        ? this.selectedVibes.filter(v => v !== value)
+        : [];
+    } else if (kind === 'category') {
+      this.selectedCategories = value
+        ? this.selectedCategories.filter(c => c !== value)
+        : [];
+    } else if (kind === 'sort') {
+      this.sortBy = 'recommended';
+    } else if (kind === 'search') {
+      this.searchQuery = '';
+      const inp = document.getElementById('discover-search-input');
+      if (inp) inp.value = '';
+      const clr = document.getElementById('discover-search-clear');
+      if (clr) clr.classList.add('hidden');
+      const hdr = document.getElementById('btn-header-search');
+      if (hdr) hdr.classList.remove('filter-active');
+    }
+    this.currentPage = 1;
+    this.updateFilterHeaderBadges();
+    this.loadEvents(false);
+  },
+
   updateActiveFilterPillBar() {
     const bar = document.getElementById('active-filter-pill-bar');
     const summary = document.getElementById('active-filter-summary');
     if (!bar || !summary) return;
 
-    const parts = [];
+    const chips = [];
+    const jsArg = (v) => this.escapeHtml(String(v || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+
+    if (this.activeFeedMode === 'special' && !this.isDefaultDate()) {
+      chips.push(`<button type="button" class="active-filter-chip" onclick="discover.clearSingleFilter('date')">📅 ${this.escapeHtml(this.getDateChipLabel())} <span aria-hidden="true">✕</span></button>`);
+    }
     if (this.activeIntent && this.activeIntent !== 'all') {
       const iDef = this.intentDefinitions[this.activeIntent];
       let iLabel = iDef ? iDef.label : this.activeIntent;
       if (this.activeSubIntent && this.activeSubIntent !== 'all' && iDef?.subs) {
         const sDef = iDef.subs.find(s => s.id === this.activeSubIntent);
-        if (sDef) iLabel += ` (${sDef.label})`;
+        if (sDef) iLabel += ` · ${sDef.label}`;
       }
-      parts.push(iLabel);
+      chips.push(`<button type="button" class="active-filter-chip" onclick="discover.clearSingleFilter('intent')">${this.escapeHtml(iLabel)} <span aria-hidden="true">✕</span></button>`);
     }
-    if (this.selectedSuburbs && this.selectedSuburbs.length > 0) {
-      parts.push(`📍 ${this.selectedSuburbs.join(', ')}`);
+    (this.selectedSuburbs || []).forEach(sub => {
+      const label = sub === 'Brisbane' ? 'All Brisbane' : sub;
+      chips.push(`<button type="button" class="active-filter-chip" onclick="discover.clearSingleFilter('suburb', '${jsArg(sub)}')">📍 ${this.escapeHtml(label)} <span aria-hidden="true">✕</span></button>`);
+    });
+    if (this.priceTier === 'free') {
+      chips.push(`<button type="button" class="active-filter-chip" onclick="discover.clearSingleFilter('price')">🆓 Free Only <span aria-hidden="true">✕</span></button>`);
+    } else if (this.priceTier === 'budget') {
+      chips.push(`<button type="button" class="active-filter-chip" onclick="discover.clearSingleFilter('price')">⚡ Under $30 <span aria-hidden="true">✕</span></button>`);
     }
-    if (this.selectedCategories && this.selectedCategories.length > 0 && this.currentMood === 'all') {
-      parts.push(`🌟 ${this.selectedCategories.join(', ')}`);
+    (this.selectedVibes || []).forEach(vibe => {
+      chips.push(`<button type="button" class="active-filter-chip" onclick="discover.clearSingleFilter('vibe', '${jsArg(vibe)}')">✨ ${this.escapeHtml(vibe)} <span aria-hidden="true">✕</span></button>`);
+    });
+    (this.selectedCategories || []).forEach(cat => {
+      chips.push(`<button type="button" class="active-filter-chip" onclick="discover.clearSingleFilter('category', '${jsArg(cat)}')">🏷️ ${this.escapeHtml(cat)} <span aria-hidden="true">✕</span></button>`);
+    });
+    if (this.sortBy === 'soonest') {
+      chips.push(`<button type="button" class="active-filter-chip" onclick="discover.clearSingleFilter('sort')">⏰ Soonest First <span aria-hidden="true">✕</span></button>`);
+    } else if (this.sortBy === 'free_first') {
+      chips.push(`<button type="button" class="active-filter-chip" onclick="discover.clearSingleFilter('sort')">🆓 Free First <span aria-hidden="true">✕</span></button>`);
     }
-    if (this.selectedVibes && this.selectedVibes.length > 0 && this.currentMood === 'all') {
-      parts.push(`✨ ${this.selectedVibes.join(', ')}`);
-    }
-    if (!this.isDefaultDate() && this.activeDateRange !== 'all' && this.currentMood === 'all') {
-      parts.push(`📅 ${this.getDateChipLabel()}`);
-    }
-
-    // Quick mood chips
-    const moodLabels = {
-      weekend: '🥂 This Weekend',
-      tonight: '🔥 Tonight',
-      dinner: '🍷 Romantic Dinner',
-      drinks: '🍹 Rooftops & Drinks',
-      outdoor: '🌿 Outdoors & Sun',
-      shows: '🎭 Comedy & Shows',
-      budget: '⚡ Budget & Free',
-      sports: '🏟️ Sports',
-      'late-night': '🌙 Late Night',
-      indoor: '🌧️ Indoor & Cozy',
-      'stay-in': '🏠 Stay-In Dates'
-    };
-    if (moodLabels[this.currentMood]) {
-      parts.push(moodLabels[this.currentMood]);
+    if (this.searchQuery) {
+      chips.push(`<button type="button" class="active-filter-chip" onclick="discover.clearSingleFilter('search')">🔍 “${this.escapeHtml(this.searchQuery)}” <span aria-hidden="true">✕</span></button>`);
     }
 
-    if (parts.length > 0) {
-      summary.textContent = `🎯 Filtered by: ${parts.join(' • ')}`;
+    if (chips.length > 0) {
+      summary.innerHTML = chips.join('');
       bar.classList.remove('hidden');
     } else {
+      summary.innerHTML = '';
       bar.classList.add('hidden');
     }
   },
@@ -1117,6 +1273,8 @@ const discover = {
       this.selectedSuburbs.length === 0 &&
       this.selectedCategories.length === 0 &&
       this.selectedVibes.length === 0 &&
+      this.priceTier === 'any' &&
+      this.sortBy === 'recommended' &&
       this.currentPage === 1 &&
       displayEvents.length > 12
     );
@@ -1528,66 +1686,183 @@ const discover = {
   },
 
   // ---------------------------------------------------------------------------
-  // FILTER MODAL POPUP & MULTI-SELECT ENGINE (Airbnb / Fever Inspired v4.0)
+  // UNIFIED BOTTOM SHEET FILTER ENGINE (Eventbrite / Fever / Airbnb Style)
   // ---------------------------------------------------------------------------
-  openFilterModal(type) {
-    if (typeof app !== 'undefined' && app.activeTab && app.activeTab !== 'discover') {
-      app.navigate('discover');
-    }
-    this.currentModalType = type;
-    const def = this.filterDefinitions[type];
-    if (!def) return;
-    if (type === 'date') {
-      def.options = this.buildDateOptions();
-    }
+  initDraftStateFromCurrent() {
+    this.draftState = {
+      dateRange: this.normalizeDateOptionId(this.activeDateRange || this.defaultDateRange || 'this_week'),
+      selectedDates: [...(this.selectedDates || [])],
+      customStart: this.customStart || null,
+      customEnd: this.customEnd || null,
+      suburbs: [...(this.selectedSuburbs || [])],
+      vibes: [...(this.selectedVibes || [])],
+      categories: [...(this.selectedCategories || [])],
+      priceTier: this.priceTier || 'any',
+      sortBy: this.sortBy || 'recommended'
+    };
+  },
 
-    const iconEl = document.getElementById('filter-modal-icon');
-    const titleEl = document.getElementById('filter-modal-title');
-    const subEl = document.getElementById('filter-modal-sub');
-
-    if (iconEl) iconEl.textContent = def.icon;
-    if (titleEl) titleEl.textContent = def.title;
-    if (subEl) subEl.textContent = def.subtitle;
-
-    // Populate working selection set
+  syncModalSetFromDraft(type = this.currentModalType) {
     this.modalSelectedSet = new Set();
+    const d = this.draftState;
+    if (!d) return;
+
     if (type === 'date') {
-      // Opening the Date Modal automatically ensures we're filtering Special Dated Events
-      if (this.activeFeedMode !== 'special') {
-        this.activeFeedMode = 'special';
-        this.activeIntent = 'all';
-        this.activeSubIntent = 'all';
-        this.syncIntentUI();
-      }
-      if (this.activeDateRange === 'multi_days' && (this.selectedDates || []).length > 0) {
+      if (d.dateRange === 'multi_days' && (d.selectedDates || []).length > 0) {
         for (let i = 0; i <= 6; i++) {
           const ymd = this.toYMD(this.dayOffset(i));
-          if (this.selectedDates.includes(ymd)) {
+          if (d.selectedDates.includes(ymd)) {
             this.modalSelectedSet.add(`day_${i}`);
           }
         }
-        if (this.modalSelectedSet.size === 0) {
-          this.modalSelectedSet.add('this_week');
-        }
+        if (this.modalSelectedSet.size === 0) this.modalSelectedSet.add('this_week');
       } else {
-        const initDate = this.normalizeDateOptionId(this.activeDateRange || this.defaultDateRange || 'this_week');
-        this.modalSelectedSet.add(initDate);
+        this.modalSelectedSet.add(this.normalizeDateOptionId(d.dateRange || this.defaultDateRange || 'this_week'));
       }
     } else if (type === 'suburb') {
-      (this.selectedSuburbs || []).forEach(s => this.modalSelectedSet.add(s));
+      (d.suburbs || []).forEach(s => this.modalSelectedSet.add(s));
     } else if (type === 'vibe') {
-      (this.selectedVibes || []).forEach(v => this.modalSelectedSet.add(v));
+      (d.vibes || []).forEach(v => this.modalSelectedSet.add(v));
     } else if (type === 'category') {
-      (this.selectedCategories || []).forEach(c => this.modalSelectedSet.add(c));
+      (d.categories || []).forEach(c => this.modalSelectedSet.add(c));
+    }
+  },
+
+  syncDraftFromModalSet(type = this.currentModalType) {
+    if (!this.draftState) this.initDraftStateFromCurrent();
+    const d = this.draftState;
+
+    if (type === 'date') {
+      const selArr = Array.from(this.modalSelectedSet).map(id => this.normalizeDateOptionId(id));
+      const dayEntries = selArr
+        .map(id => ({ id, ymd: this.dayOptionToYmd(id) }))
+        .filter(x => Boolean(x.ymd))
+        .sort((a, b) => a.ymd.localeCompare(b.ymd));
+
+      if (dayEntries.length > 1) {
+        d.dateRange = 'multi_days';
+        d.selectedDates = Array.from(new Set(dayEntries.map(x => x.ymd)));
+      } else if (dayEntries.length === 1) {
+        d.dateRange = dayEntries[0].id;
+        d.selectedDates = [];
+      } else {
+        d.dateRange = selArr[0] || this.defaultDateRange || 'this_week';
+        d.selectedDates = [];
+      }
+    } else if (type === 'suburb') {
+      const list = Array.from(this.modalSelectedSet).filter(s => s !== 'All' && s !== 'all');
+      d.suburbs = list;
+    } else if (type === 'vibe') {
+      const list = Array.from(this.modalSelectedSet).filter(s => s !== 'All' && s !== 'all');
+      d.vibes = list;
+    } else if (type === 'category') {
+      const list = Array.from(this.modalSelectedSet).filter(s => s !== 'All' && s !== 'all');
+      d.categories = list;
+    }
+  },
+
+  buildDraftFilterOverrides() {
+    const d = this.draftState;
+    if (!d) return {};
+
+    const mode = this.activeFeedMode || 'special';
+    const isSpecial = mode === 'special';
+    const isMulti = isSpecial && d.dateRange === 'multi_days' && (d.selectedDates || []).length > 0;
+    let bounds = null;
+    if (isSpecial && !isMulti) {
+      if (d.dateRange === 'custom') {
+        const sVal = d.customStart || (typeof document !== 'undefined' ? document.getElementById('modal-date-start')?.value : null) || this.toYMD(this.dayOffset(0));
+        const eVal = d.customEnd || (typeof document !== 'undefined' ? document.getElementById('modal-date-end')?.value : null) || this.toYMD(this.dayOffset(13));
+        const s = this.parseYMD(sVal);
+        const e = this.parseYMD(eVal);
+        if (s && e) bounds = s <= e ? { start: s, end: e } : { start: e, end: s };
+      } else {
+        bounds = this.getDateBounds(d.dateRange);
+      }
     }
 
-    this.renderModalOptions();
+    return {
+      feed_mode: mode,
+      intent: this.activeIntent || 'all',
+      sub_intent: this.activeSubIntent || 'all',
+      suburb: (d.suburbs || []).length > 0 ? d.suburbs.join(',') : 'All',
+      vibe: (d.vibes || []).length > 0 ? d.vibes.join(',') : 'All',
+      category: (d.categories || []).length > 0 ? d.categories.join(',') : 'All',
+      price_tier: d.priceTier || 'any',
+      sort_by: d.sortBy || 'recommended',
+      date_range: isMulti ? 'multi_days' : (bounds ? 'custom' : 'all'),
+      custom_start: bounds ? this.toYMD(bounds.start) : null,
+      custom_end: bounds ? this.toYMD(bounds.end) : null,
+      selected_dates: isMulti ? [...d.selectedDates] : null
+    };
+  },
+
+  openFilterModal(type = 'all') {
+    if (typeof app !== 'undefined' && app.activeTab && app.activeTab !== 'discover') {
+      app.navigate('discover');
+    }
+    const targetType = this.filterDefinitions[type] ? type : 'all';
+    if (targetType === 'date' && this.activeFeedMode !== 'special') {
+      this.activeFeedMode = 'special';
+      this.activeIntent = 'all';
+      this.activeSubIntent = 'all';
+      this.syncIntentUI();
+    }
+
+    this.currentModalType = targetType;
+    this.initDraftStateFromCurrent();
+    this.switchFilterModalTab(targetType, false);
 
     const modal = document.getElementById('filter-modal');
     if (modal) {
       modal.classList.remove('hidden');
       document.body.style.overflow = 'hidden';
     }
+  },
+
+  switchFilterModalTab(tabType, render = true) {
+    const resolved = (tabType === 'date' && this.activeFeedMode !== 'special')
+      ? 'all'
+      : (this.filterDefinitions[tabType] ? tabType : 'all');
+    this.currentModalType = resolved;
+    const def = this.filterDefinitions[resolved];
+    if (resolved === 'date' && def) {
+      def.options = this.buildDateOptions();
+    }
+
+    const iconEl = document.getElementById('filter-modal-icon');
+    const titleEl = document.getElementById('filter-modal-title');
+    const subEl = document.getElementById('filter-modal-sub');
+    if (def) {
+      if (iconEl) iconEl.textContent = def.icon;
+      if (titleEl) titleEl.textContent = def.title;
+      if (subEl) subEl.textContent = def.subtitle;
+    }
+
+    this.syncModalSetFromDraft(resolved);
+    this.renderModalTabs();
+    this.renderModalOptions();
+  },
+
+  renderModalTabs() {
+    const wrap = document.getElementById('filter-modal-tabs');
+    if (!wrap) return;
+    const isSpecial = this.activeFeedMode === 'special';
+    const d = this.draftState || {};
+    const whenActive = isSpecial && d.dateRange && d.dateRange !== (this.defaultDateRange || 'this_week');
+    const whereCount = (d.suburbs || []).length;
+    const vibeCostCount = (d.vibes || []).length + (d.priceTier && d.priceTier !== 'any' ? 1 : 0) + (d.sortBy && d.sortBy !== 'recommended' ? 1 : 0);
+
+    const tabs = [
+      { id: 'all', label: '🎚️ All' },
+      ...(isSpecial ? [{ id: 'date', label: `📅 When${whenActive ? ' •' : ''}` }] : []),
+      { id: 'suburb', label: `📍 Where${whereCount > 0 ? ` (${whereCount})` : ''}` },
+      { id: 'vibe', label: `✨ Vibe & Cost${vibeCostCount > 0 ? ` (${vibeCostCount})` : ''}` }
+    ];
+
+    wrap.innerHTML = tabs.map(t => `
+      <button type="button" class="filter-modal-tab ${this.currentModalType === t.id ? 'active' : ''}" onclick="discover.switchFilterModalTab('${t.id}')">${t.label}</button>
+    `).join('');
   },
 
   closeFilterModal() {
@@ -1597,6 +1872,7 @@ const discover = {
       document.body.style.overflow = '';
     }
     this.currentModalType = null;
+    this.draftState = null;
   },
 
   handleModalOverlayClick(e) {
@@ -1605,7 +1881,7 @@ const discover = {
     }
   },
 
-  /** Computes live matching activity count for a specific date range id or selected date list */
+  /** Computes live matching activity count for a specific date range id or selected date list. */
   getDateRangePreviewCount(rangeId, selectedDatesOverride = null) {
     if (typeof api === 'undefined' || !api.getLocalEnrichedEvents) return 0;
     const isMulti = rangeId === 'multi_days';
@@ -1618,11 +1894,15 @@ const discover = {
       const e = this.parseYMD(document.getElementById('modal-date-end')?.value || this.toYMD(this.dayOffset(13)));
       if (s && e) bounds = s <= e ? { start: s, end: e } : { start: e, end: s };
     }
+    const baseDraft = this.draftState || {};
     return this.getDedupedCount({
       feed_mode: 'special',
       intent: 'all',
       sub_intent: 'all',
       filter: 'all',
+      suburb: (baseDraft.suburbs || []).length > 0 ? baseDraft.suburbs.join(',') : (this.selectedSuburbs.length > 0 ? this.selectedSuburbs.join(',') : 'All'),
+      vibe: (baseDraft.vibes || []).length > 0 ? baseDraft.vibes.join(',') : (this.selectedVibes.length > 0 ? this.selectedVibes.join(',') : 'All'),
+      price_tier: baseDraft.priceTier || this.priceTier || 'any',
       date_range: isMulti ? 'multi_days' : (bounds ? 'custom' : 'all'),
       custom_start: bounds ? this.toYMD(bounds.start) : null,
       custom_end: bounds ? this.toYMD(bounds.end) : null,
@@ -1630,38 +1910,221 @@ const discover = {
     });
   },
 
-  /** Computes live matching activity count for the current modal selection */
+  /** Computes live matching activity count for the current draft filter selection inside the modal. */
   getModalPreviewCount() {
     if (typeof api === 'undefined' || !api.getLocalEnrichedEvents) return null;
+    if (!this.draftState) this.initDraftStateFromCurrent();
     if (this.currentModalType === 'date') {
-      const selArr = Array.from(this.modalSelectedSet);
-      const dayYmds = selArr.map(id => this.dayOptionToYmd(id)).filter(Boolean).sort();
-      if (dayYmds.length > 1) {
-        return this.getDateRangePreviewCount('multi_days', dayYmds);
+      this.syncDraftFromModalSet('date');
+      const d = this.draftState;
+      const useScopedFilters = Boolean(
+        (d.suburbs || []).length > 0 ||
+        (d.vibes || []).length > 0 ||
+        (d.priceTier && d.priceTier !== 'any') ||
+        (this.activeIntent && this.activeIntent !== 'all')
+      );
+      if (!useScopedFilters) {
+        if (d.dateRange === 'multi_days' && (d.selectedDates || []).length > 1) {
+          return this.getDateRangePreviewCount('multi_days', d.selectedDates);
+        }
+        return this.getDateRangePreviewCount(d.dateRange || 'all');
       }
-      if (dayYmds.length === 1) {
-        const oneDayId = selArr.find(id => this.dayOptionToYmd(id)) || 'day_0';
-        return this.getDateRangePreviewCount(oneDayId);
-      }
-      const selDate = selArr[0] || 'all';
-      return this.getDateRangePreviewCount(selDate);
     }
-    const overrides = {};
-    const selected = Array.from(this.modalSelectedSet).filter(s => s !== 'all' && s !== 'All');
-    const selectedStr = selected.length > 0 ? selected.join(',') : 'All';
-    if (this.currentModalType === 'suburb') overrides.suburb = selectedStr;
-    else if (this.currentModalType === 'vibe') overrides.vibe = selectedStr;
-    else if (this.currentModalType === 'category') overrides.category = selectedStr;
-    return this.getDedupedCount(overrides);
+    return this.getDedupedCount(this.buildDraftFilterOverrides());
+  },
+
+  buildDateSectionHtml() {
+    const d = this.draftState || {};
+    const selSet = new Set(
+      this.currentModalType === 'date'
+        ? Array.from(this.modalSelectedSet).map(id => this.normalizeDateOptionId(id))
+        : (d.dateRange === 'multi_days' && (d.selectedDates || []).length > 0
+            ? [0, 1, 2, 3, 4, 5, 6].map(i => (d.selectedDates.includes(this.toYMD(this.dayOffset(i))) ? `day_${i}` : null)).filter(Boolean)
+            : [this.normalizeDateOptionId(d.dateRange || this.defaultDateRange || 'this_week')])
+    );
+
+    const presets = [
+      { id: 'all', icon: '✨', title: 'All Upcoming' },
+      { id: 'this_week', icon: '🗓️', title: 'This Week' },
+      { id: 'this_weekend', icon: '🥂', title: 'This Weekend' },
+      { id: 'week_1', icon: '📆', title: 'Next Week' },
+      { id: 'week_2', icon: '📆', title: 'In 2 Weeks' },
+      { id: 'this_month', icon: '🗓️', title: 'Next 30 Days' }
+    ];
+
+    let daysHtml = '';
+    for (let i = 0; i <= 6; i++) {
+      const dayDate = this.dayOffset(i);
+      const dayId = `day_${i}`;
+      const isDayActive = selSet.has(dayId);
+      const wk = i === 0 ? 'Today' : (i === 1 ? 'Tmrw' : dayDate.toLocaleDateString('en-AU', { weekday: 'short' }));
+      const dayNum = dayDate.getDate();
+      const mon = dayDate.toLocaleDateString('en-AU', { month: 'short' });
+      const dayCount = this.getDateRangePreviewCount(dayId);
+      daysHtml += `
+        <button type="button" class="cal-day-pill ${isDayActive ? 'active' : ''}" onclick="discover.toggleModalDateOption('${dayId}')">
+          <span class="cal-day-wk">${wk}</span>
+          <span class="cal-day-num">${dayNum}</span>
+          <span class="cal-day-mon">${mon}</span>
+          <span class="cal-day-count">${dayCount}</span>
+        </button>
+      `;
+    }
+
+    const defaultStart = d.customStart || this.customStart || this.toYMD(this.dayOffset(0));
+    const defaultEnd = d.customEnd || this.customEnd || this.toYMD(this.dayOffset(13));
+    const minDate = this.toYMD(this.dayOffset(0));
+
+    return `
+      <div class="date-modal-layout">
+        <div class="filter-section-heading" style="margin:0;">Tap a day (or pick multiple days)</div>
+        <div class="cal-week-strip">
+          ${daysHtml}
+        </div>
+        <div class="date-presets-grid">
+          ${presets.map(p => {
+            const pCount = this.getDateRangePreviewCount(p.id);
+            return `
+              <button type="button" class="date-preset-card ${selSet.has(p.id) ? 'active' : ''}" onclick="discover.toggleModalDateOption('${p.id}')">
+                <span class="date-preset-left">
+                  <span class="date-preset-icon">${p.icon}</span>
+                  <span class="date-preset-title">${p.title}</span>
+                </span>
+                <span class="date-preset-badge">${pCount}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+        <div class="date-further-row">
+          <button type="button" class="date-further-pill ${selSet.has('custom') ? 'active' : ''}" onclick="discover.toggleModalDateOption('custom')">
+            🎯 Custom Date Range
+          </button>
+        </div>
+        <div id="modal-custom-date-section" class="custom-date-box-clean ${selSet.has('custom') ? '' : 'hidden'}">
+          <div class="custom-date-grid">
+            <div class="custom-date-field">
+              <label for="modal-date-start">Start Date</label>
+              <input type="date" id="modal-date-start" value="${defaultStart}" min="${minDate}" onchange="discover.onCustomDateChange()">
+            </div>
+            <div class="custom-date-field">
+              <label for="modal-date-end">End Date</label>
+              <input type="date" id="modal-date-end" value="${defaultEnd}" min="${minDate}" onchange="discover.onCustomDateChange()">
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  buildSuburbSectionHtml() {
+    const def = this.filterDefinitions.suburb;
+    const d = this.draftState || { suburbs: [] };
+    const subSet = new Set(d.suburbs || []);
+    const isAll = subSet.size === 0 || subSet.has('All') || subSet.has('all');
+
+    const shortcutsHtml = `
+      <div class="filter-section-heading" style="margin-top:0.2rem; margin-bottom:0.35rem;">Quick Regions</div>
+      <div class="region-shortcuts-strip">
+        ${(this.suburbRegions || []).map(reg => {
+          const isRegActive = reg.id === 'all'
+            ? isAll
+            : (reg.suburbs.length > 0 && reg.suburbs.length === subSet.size && reg.suburbs.every(s => subSet.has(s)));
+          return `
+            <button type="button" class="region-shortcut-pill ${isRegActive ? 'active' : ''}" onclick="discover.selectSuburbRegion('${reg.id}')">
+              ${reg.label}
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    const precinctsHtml = def.options.map(opt => {
+      const isChecked = !isAll && subSet.has(opt.id);
+      const escId = this.escapeHtml(opt.id.replace(/'/g, "\\'"));
+      return `
+        <button type="button" class="suburb-tile-card ${isChecked ? 'selected' : ''}" onclick="discover.toggleDraftSuburb('${escId}')">
+          <div class="suburb-tile-top">
+            <span class="suburb-tile-icon">${opt.icon || '📍'}</span>
+            <span class="suburb-tile-name">${opt.shortLabel || opt.id}</span>
+            <span class="suburb-tile-check">${isChecked ? '✓' : ''}</span>
+          </div>
+        </button>
+      `;
+    }).join('');
+
+    return `
+      <div class="suburb-modal-layout">
+        ${shortcutsHtml}
+        <div class="filter-section-heading-row" style="margin-top:0.5rem; margin-bottom:0.25rem;">
+          <div class="filter-section-heading" style="margin:0;">Precincts &amp; Areas</div>
+          <div class="suburb-quick-links">
+            <button type="button" class="btn-text-link" onclick="discover.modalClearAllSuburbs()">Reset Area</button>
+          </div>
+        </div>
+        <div class="suburb-grid-2col">
+          ${precinctsHtml}
+        </div>
+      </div>
+    `;
+  },
+
+  buildCostVibeSortSectionHtml() {
+    const d = this.draftState || { priceTier: 'any', sortBy: 'recommended', vibes: [] };
+    const priceOpts = [
+      { id: 'any', label: '💫 Any Price' },
+      { id: 'free', label: '🆓 Free Only' },
+      { id: 'budget', label: '⚡ Budget (Free – $30)' }
+    ];
+    const sortOpts = [
+      { id: 'recommended', label: '✨ Best Match' },
+      ...(this.activeFeedMode === 'special' ? [{ id: 'soonest', label: '⏰ Soonest First' }] : []),
+      { id: 'free_first', label: '🆓 Free & Cheap First' }
+    ];
+    const vibeOpts = (this.filterDefinitions.vibe?.options || []).filter(o => !['Budget', 'Free'].includes(o.id));
+    const vibeSet = new Set(d.vibes || []);
+
+    return `
+      <div class="filter-sheet-sections">
+        <div class="filter-sheet-block">
+          <div class="filter-section-heading">Cost</div>
+          <div class="filter-chips-wrap">
+            ${priceOpts.map(p => `
+              <button type="button" class="filter-sheet-chip ${d.priceTier === p.id ? 'active' : ''}" onclick="discover.selectDraftPrice('${p.id}')">${p.label}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="filter-sheet-block">
+          <div class="filter-section-heading">Sort Results</div>
+          <div class="filter-chips-wrap">
+            ${sortOpts.map(s => `
+              <button type="button" class="filter-sheet-chip ${d.sortBy === s.id ? 'active' : ''}" onclick="discover.selectDraftSort('${s.id}')">${s.label}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="filter-sheet-block">
+          <div class="filter-section-heading">Vibe &amp; Style</div>
+          <div class="filter-chips-wrap">
+            ${vibeOpts.map(v => {
+              const escV = this.escapeHtml(v.id.replace(/'/g, "\\'"));
+              return `
+                <button type="button" class="filter-sheet-chip ${vibeSet.has(v.id) ? 'active' : ''}" onclick="discover.toggleDraftVibe('${escV}')">${v.label.split('(')[0].trim()}</button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+    `;
   },
 
   renderModalOptions() {
-    const def = this.filterDefinitions[this.currentModalType];
+    if (!this.draftState) this.initDraftStateFromCurrent();
+    const def = this.filterDefinitions[this.currentModalType] || this.filterDefinitions.all;
     const container = document.getElementById('filter-modal-options-list');
     const applyBtn = document.getElementById('filter-modal-apply-btn');
-    if (!def || !container) return;
+    if (!container) return;
 
-    // Update live count on the footer CTA button
     const matchCount = this.getModalPreviewCount();
     if (applyBtn) {
       const isSpecial = (this.currentModalType === 'date' || this.activeFeedMode === 'special');
@@ -1669,168 +2132,44 @@ const discover = {
         ? (matchCount === 1 ? 'Special Event' : 'Special Events')
         : (matchCount === 1 ? 'Place' : 'Places');
       if (matchCount !== null) {
-        applyBtn.textContent = `Show ${matchCount} ${noun} ✨`;
+        applyBtn.textContent = matchCount === 0 ? 'Show 0 Matches (Broaden Filters)' : `Show ${matchCount} ${noun} ✨`;
+        applyBtn.classList.toggle('is-zero', matchCount === 0);
       } else {
-        applyBtn.textContent = 'Apply Filter ✨';
+        applyBtn.textContent = 'Apply Filters ✨';
       }
     }
 
-    // 1. PURPOSE-BUILT DATE PICKER UX (Exclusively for Special Dated Events)
+    if (def.type === 'all') {
+      const sections = [];
+      if (this.activeFeedMode === 'special') {
+        sections.push(`<div class="filter-sheet-divider-block"><h4 class="filter-sheet-group-title">📅 When</h4>${this.buildDateSectionHtml()}</div>`);
+      }
+      sections.push(`<div class="filter-sheet-divider-block"><h4 class="filter-sheet-group-title">✨ Cost, Sort &amp; Vibe</h4>${this.buildCostVibeSortSectionHtml()}</div>`);
+      sections.push(`<div class="filter-sheet-divider-block"><h4 class="filter-sheet-group-title">📍 Where in South East QLD</h4>${this.buildSuburbSectionHtml()}</div>`);
+      container.innerHTML = sections.join('');
+      return;
+    }
+
     if (def.type === 'date') {
-      const selArr = Array.from(this.modalSelectedSet).map(id => this.normalizeDateOptionId(id));
-      const selSet = new Set(selArr.length > 0 ? selArr : [this.defaultDateRange || 'this_week']);
-      const selectedDayCount = Array.from(selSet).filter(id => /^day_\d+$/.test(id)).length;
-      const presets = [
-        { id: 'all', icon: '✨', title: 'All Upcoming' },
-        { id: 'this_week', icon: '🗓️', title: 'This Week' },
-        { id: 'this_weekend', icon: '🥂', title: 'This Weekend' },
-        { id: 'day_0', icon: '🔥', title: 'Today' },
-        { id: 'day_1', icon: '🌅', title: 'Tomorrow' },
-        { id: 'week_1', icon: '📆', title: 'Next Week' }
-      ];
-
-      let daysHtml = '';
-      for (let i = 0; i <= 6; i++) {
-        const d = this.dayOffset(i);
-        const dayId = `day_${i}`;
-        const isDayActive = selSet.has(dayId);
-        const wk = i === 0 ? 'Today' : (i === 1 ? 'Tmrw' : d.toLocaleDateString('en-AU', { weekday: 'short' }));
-        const dayNum = d.getDate();
-        const mon = d.toLocaleDateString('en-AU', { month: 'short' });
-        const dayCount = this.getDateRangePreviewCount(dayId);
-        daysHtml += `
-          <button type="button" class="cal-day-pill ${isDayActive ? 'active' : ''}" onclick="discover.toggleModalOption('${dayId}')">
-            <span class="cal-day-wk">${wk}</span>
-            <span class="cal-day-num">${dayNum}</span>
-            <span class="cal-day-mon">${mon}</span>
-            <span class="cal-day-count">${dayCount}</span>
-          </button>
-        `;
-      }
-
-      const defaultStart = this.customStart || this.toYMD(this.dayOffset(0));
-      const defaultEnd = this.customEnd || this.toYMD(this.dayOffset(13));
-      const minDate = this.toYMD(this.dayOffset(0));
-
-      container.innerHTML = `
-        <div class="date-modal-layout">
-          <div class="date-presets-grid">
-            ${presets.map(p => {
-              const active = (p.id === 'day_0' || p.id === 'day_1')
-                ? (selSet.has(p.id) && selectedDayCount === 1)
-                : selSet.has(p.id);
-              const pCount = this.getDateRangePreviewCount(p.id);
-              return `
-                <button type="button" class="date-preset-card ${active ? 'active' : ''}" onclick="discover.toggleModalOption('${p.id}')">
-                  <span class="date-preset-left">
-                    <span class="date-preset-icon">${p.icon}</span>
-                    <span class="date-preset-title">${p.title}</span>
-                  </span>
-                  <span class="date-preset-badge">${pCount}</span>
-                </button>
-              `;
-            }).join('')}
-          </div>
-
-          <div class="cal-week-strip">
-            ${daysHtml}
-          </div>
-          <div style="font-size:0.74rem; color:#64748b; text-align:center; margin-top:-2px;">
-            Tap one or more days above — events specifically on your chosen day(s) appear at the top.
-          </div>
-
-          <div class="date-further-row">
-            <button type="button" class="date-further-pill ${selSet.has('week_2') ? 'active' : ''}" onclick="discover.toggleModalOption('week_2')">
-              📆 In 2 Weeks (${this.fmtDayMonth(this.dayOffset(14))}–${this.fmtDayMonth(this.dayOffset(20))}) · ${this.getDateRangePreviewCount('week_2')}
-            </button>
-            <button type="button" class="date-further-pill ${selSet.has('this_month') ? 'active' : ''}" onclick="discover.toggleModalOption('this_month')">
-              🗓️ Next 30 Days · ${this.getDateRangePreviewCount('this_month')}
-            </button>
-            <button type="button" class="date-further-pill ${selSet.has('custom') ? 'active' : ''}" onclick="discover.toggleModalOption('custom')">
-              🎯 Custom Dates
-            </button>
-          </div>
-
-          <div id="modal-custom-date-section" class="custom-date-box-clean ${selSet.has('custom') ? '' : 'hidden'}">
-            <div class="custom-date-grid">
-              <div class="custom-date-field">
-                <label for="modal-date-start">Start Date</label>
-                <input type="date" id="modal-date-start" value="${defaultStart}" min="${minDate}" onchange="discover.onCustomDateChange()">
-              </div>
-              <div class="custom-date-field">
-                <label for="modal-date-end">End Date</label>
-                <input type="date" id="modal-date-end" value="${defaultEnd}" min="${minDate}" onchange="discover.onCustomDateChange()">
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
+      container.innerHTML = this.buildDateSectionHtml();
       return;
     }
 
-    // 2. PURPOSE-BUILT SUBURB / LOCATION PICKER UX
     if (def.type === 'suburb') {
-      const isAll = this.modalSelectedSet.size === 0 || this.modalSelectedSet.has('All') || this.modalSelectedSet.has('all');
-
-      const shortcutsHtml = (this.suburbRegions && this.suburbRegions.length) ? `
-        <div class="filter-section-heading" style="margin-top:0.2rem; margin-bottom:0.35rem;">Quick Regions</div>
-        <div class="region-shortcuts-strip">
-          ${this.suburbRegions.map(reg => {
-            const isRegActive = reg.id === 'all'
-              ? isAll
-              : (reg.suburbs.length > 0 && reg.suburbs.length === this.modalSelectedSet.size && reg.suburbs.every(s => this.modalSelectedSet.has(s)));
-            return `
-              <button type="button" class="region-shortcut-pill ${isRegActive ? 'active' : ''}" onclick="discover.selectSuburbRegion('${reg.id}')">
-                ${reg.label}
-              </button>
-            `;
-          }).join('')}
-        </div>
-      ` : '';
-
-      const precinctsHtml = def.options.map(opt => {
-        const isChecked = !isAll && this.modalSelectedSet.has(opt.id);
-        return `
-          <button type="button" class="suburb-tile-card ${isChecked ? 'selected' : ''}" onclick="discover.toggleModalOption('${opt.id}')">
-            <div class="suburb-tile-top">
-              <span class="suburb-tile-icon">${opt.icon || '📍'}</span>
-              <span class="suburb-tile-name">${opt.shortLabel || opt.id}</span>
-              <span class="suburb-tile-check">${isChecked ? '✓' : ''}</span>
-            </div>
-          </button>
-        `;
-      }).join('');
-
-      container.innerHTML = `
-        <div class="suburb-modal-layout">
-          ${shortcutsHtml}
-          <div class="filter-section-heading-row" style="margin-top:0.5rem; margin-bottom:0.25rem;">
-            <div class="filter-section-heading" style="margin:0;">Precincts & Areas</div>
-            <div class="suburb-quick-links">
-              <button type="button" class="btn-text-link" onclick="discover.modalCheckAllOptions()">Select All</button>
-              <span class="dot-sep">·</span>
-              <button type="button" class="btn-text-link" onclick="discover.modalClearAllOptions()">Clear</button>
-            </div>
-          </div>
-
-          <div class="suburb-grid-2col">
-            ${precinctsHtml}
-          </div>
-        </div>
-      `;
+      container.innerHTML = this.buildSuburbSectionHtml();
       return;
     }
 
-    // Fallback for vibe / category modals
+    if (def.type === 'vibe') {
+      container.innerHTML = this.buildCostVibeSortSectionHtml();
+      return;
+    }
+
     const isAll = this.modalSelectedSet.size === 0 || this.modalSelectedSet.has('All') || this.modalSelectedSet.has('all');
-    let html = '';
-    def.options.forEach(opt => {
-      if (opt.header) {
-        html += `<div class="filter-option-section">${opt.label}</div>`;
-        return;
-      }
+    container.innerHTML = (def.options || []).map(opt => {
+      if (opt.header) return `<div class="filter-option-section">${opt.label}</div>`;
       const isChecked = !isAll && this.modalSelectedSet.has(opt.id);
-      html += `
+      return `
         <div class="filter-option-row ${isChecked ? 'selected' : ''}" onclick="discover.toggleModalOption('${opt.id}')">
           <div class="filter-option-checkbox">${isChecked ? '✓' : ''}</div>
           <div class="filter-option-content">
@@ -1839,34 +2178,93 @@ const discover = {
           </div>
         </div>
       `;
-    });
-    container.innerHTML = html;
+    }).join('');
+  },
+
+  toggleModalDateOption(id) {
+    if (!this.draftState) this.initDraftStateFromCurrent();
+    if (this.currentModalType !== 'date') {
+      this.syncModalSetFromDraft('date');
+    }
+    const prevType = this.currentModalType;
+    this.currentModalType = 'date';
+    this.toggleModalOption(id);
+    this.currentModalType = prevType;
+    if (prevType !== 'date') {
+      this.renderModalTabs();
+      this.renderModalOptions();
+    }
+  },
+
+  selectDraftPrice(tier) {
+    if (!this.draftState) this.initDraftStateFromCurrent();
+    this.draftState.priceTier = tier || 'any';
+    this.renderModalTabs();
+    this.renderModalOptions();
+  },
+
+  selectDraftSort(sort) {
+    if (!this.draftState) this.initDraftStateFromCurrent();
+    this.draftState.sortBy = sort || 'recommended';
+    this.renderModalTabs();
+    this.renderModalOptions();
+  },
+
+  toggleDraftVibe(vibeId) {
+    if (!this.draftState) this.initDraftStateFromCurrent();
+    const list = this.draftState.vibes || [];
+    this.draftState.vibes = list.includes(vibeId)
+      ? list.filter(v => v !== vibeId)
+      : [...list, vibeId];
+    this.syncModalSetFromDraft('vibe');
+    this.renderModalTabs();
+    this.renderModalOptions();
+  },
+
+  toggleDraftSuburb(subId) {
+    if (!this.draftState) this.initDraftStateFromCurrent();
+    const list = this.draftState.suburbs || [];
+    this.draftState.suburbs = list.includes(subId)
+      ? list.filter(s => s !== subId)
+      : [...list, subId];
+    this.syncModalSetFromDraft('suburb');
+    this.renderModalTabs();
+    this.renderModalOptions();
+  },
+
+  modalClearAllSuburbs() {
+    if (!this.draftState) this.initDraftStateFromCurrent();
+    this.draftState.suburbs = [];
+    this.modalSelectedSet.clear();
+    this.renderModalTabs();
+    this.renderModalOptions();
   },
 
   selectSuburbRegion(regionId) {
+    if (!this.draftState) this.initDraftStateFromCurrent();
     const reg = this.suburbRegions.find(r => r.id === regionId);
     if (!reg || regionId === 'all') {
-      this.modalSelectedSet.clear();
-      this.renderModalOptions();
-      return;
+      this.draftState.suburbs = [];
+    } else {
+      const cur = new Set(this.draftState.suburbs || []);
+      const alreadyExact = cur.size === reg.suburbs.length && reg.suburbs.every(s => cur.has(s));
+      this.draftState.suburbs = alreadyExact ? [] : [...reg.suburbs];
     }
-    const alreadyExact = this.modalSelectedSet.size === reg.suburbs.length && reg.suburbs.every(s => this.modalSelectedSet.has(s));
-    this.modalSelectedSet.clear();
-    if (!alreadyExact) {
-      reg.suburbs.forEach(s => this.modalSelectedSet.add(s));
-    }
+    this.syncModalSetFromDraft('suburb');
+    this.renderModalTabs();
     this.renderModalOptions();
   },
 
   toggleModalOption(id) {
-    const def = this.filterDefinitions[this.currentModalType];
+    if (!this.draftState) this.initDraftStateFromCurrent();
+    const activeType = this.currentModalType || 'date';
+    const def = this.filterDefinitions[activeType];
     if (!def) return;
 
     if (def.type === 'date') {
       const normId = this.normalizeDateOptionId(id);
       const isDayOpt = /^day_\d+$/.test(normId);
       if (isDayOpt) {
-        // Strip non-day presets while keeping any already-selected individual day pills
         for (const existing of Array.from(this.modalSelectedSet)) {
           if (!/^day_\d+$/.test(this.normalizeDateOptionId(existing))) {
             this.modalSelectedSet.delete(existing);
@@ -1883,10 +2281,11 @@ const discover = {
         this.modalSelectedSet.clear();
         this.modalSelectedSet.add(normId);
         if (normId === 'custom') {
-          if (!this.customStart) this.customStart = this.toYMD(this.dayOffset(0));
-          if (!this.customEnd) this.customEnd = this.toYMD(this.dayOffset(13));
+          if (!this.draftState.customStart) this.draftState.customStart = this.customStart || this.toYMD(this.dayOffset(0));
+          if (!this.draftState.customEnd) this.draftState.customEnd = this.customEnd || this.toYMD(this.dayOffset(13));
         }
       }
+      this.syncDraftFromModalSet('date');
     } else {
       if (this.modalSelectedSet.has('All') || this.modalSelectedSet.has('all')) {
         this.modalSelectedSet.clear();
@@ -1896,16 +2295,36 @@ const discover = {
       } else {
         this.modalSelectedSet.add(id);
       }
+      this.syncDraftFromModalSet(activeType);
     }
 
+    this.renderModalTabs();
     this.renderModalOptions();
   },
 
   modalSelectAll() {
+    if (!this.draftState) this.initDraftStateFromCurrent();
     this.modalSelectedSet.clear();
     if (this.currentModalType === 'date') {
       this.modalSelectedSet.add('all');
+      this.draftState.dateRange = 'all';
+      this.draftState.selectedDates = [];
+    } else if (this.currentModalType === 'suburb') {
+      this.draftState.suburbs = [];
+    } else if (this.currentModalType === 'vibe') {
+      this.draftState.vibes = [];
+      this.draftState.priceTier = 'any';
+      this.draftState.sortBy = 'recommended';
+    } else {
+      this.draftState.dateRange = this.defaultDateRange || 'this_week';
+      this.draftState.selectedDates = [];
+      this.draftState.suburbs = [];
+      this.draftState.vibes = [];
+      this.draftState.categories = [];
+      this.draftState.priceTier = 'any';
+      this.draftState.sortBy = 'recommended';
     }
+    this.renderModalTabs();
     this.renderModalOptions();
   },
 
@@ -1916,6 +2335,8 @@ const discover = {
     def.options.forEach(opt => {
       if (opt.id !== 'all') this.modalSelectedSet.add(opt.id);
     });
+    this.syncDraftFromModalSet(this.currentModalType);
+    this.renderModalTabs();
     this.renderModalOptions();
   },
 
@@ -1924,19 +2345,27 @@ const discover = {
   },
 
   onCustomDateChange() {
+    if (!this.draftState) this.initDraftStateFromCurrent();
     const s = document.getElementById('modal-date-start')?.value;
     const e = document.getElementById('modal-date-end')?.value;
     if (s && e) {
-      this.customStart = s <= e ? s : e;
-      this.customEnd = s <= e ? e : s;
+      this.draftState.customStart = s <= e ? s : e;
+      this.draftState.customEnd = s <= e ? e : s;
+      this.renderModalTabs();
       this.renderModalOptions();
     }
   },
 
   resetCurrentModalCategory() {
+    if (!this.draftState) this.initDraftStateFromCurrent();
     if (this.currentModalType === 'date') {
       this.modalSelectedSet.clear();
-      this.modalSelectedSet.add(this.defaultDateRange);
+      this.modalSelectedSet.add(this.defaultDateRange || 'this_week');
+      this.draftState.dateRange = this.defaultDateRange || 'this_week';
+      this.draftState.selectedDates = [];
+      this.draftState.customStart = null;
+      this.draftState.customEnd = null;
+      this.renderModalTabs();
       this.renderModalOptions();
       return;
     }
@@ -1944,75 +2373,38 @@ const discover = {
   },
 
   applyModalFilter() {
-    const type = this.currentModalType;
-    const def = this.filterDefinitions[type];
-    if (!def) return;
-
-    if (type === 'date') {
-      const selArr = Array.from(this.modalSelectedSet).map(id => this.normalizeDateOptionId(id));
-      const dayEntries = selArr
-        .map(id => ({ id, ymd: this.dayOptionToYmd(id) }))
-        .filter(x => Boolean(x.ymd))
-        .sort((a, b) => a.ymd.localeCompare(b.ymd));
-
-      if (dayEntries.length > 1) {
-        this.activeDateRange = 'multi_days';
-        this.selectedDates = Array.from(new Set(dayEntries.map(x => x.ymd)));
-        this.customStart = null;
-        this.customEnd = null;
-      } else if (dayEntries.length === 1) {
-        this.activeDateRange = dayEntries[0].id;
-        this.selectedDates = [];
-        this.customStart = null;
-        this.customEnd = null;
-      } else {
-        const selected = selArr[0] || this.defaultDateRange || 'this_week';
-        this.selectedDates = [];
-        if (selected === 'custom') {
-          const s = document.getElementById('modal-date-start')?.value || null;
-          const e = document.getElementById('modal-date-end')?.value || null;
-          if (s && e) {
-            this.customStart = s <= e ? s : e;
-            this.customEnd = s <= e ? e : s;
-          } else {
-            if (typeof app !== 'undefined' && app.showToast) app.showToast('Pick both a start and end date 📅');
-            return;
-          }
-        } else {
-          this.customStart = null;
-          this.customEnd = null;
-        }
-        this.activeDateRange = selected;
-      }
-
-      // Date ranges apply to the main feed — clear Tonight/Weekend mood shortcuts if switching range
-      if (['weekend', 'tonight'].includes(this.currentMood)) {
-        this.currentMood = 'all';
-        this.activeFilter = 'all';
-        document.querySelectorAll('.mood-chip').forEach(c => {
-          c.classList.toggle('active', c.dataset.mood === 'all');
-        });
-      }
-      this.updateActiveFilterPillBar();
-    } else if (type === 'suburb') {
-      if (this.modalSelectedSet.size === 0 || this.modalSelectedSet.has('All') || this.modalSelectedSet.has('all')) {
-        this.selectedSuburbs = [];
-      } else {
-        this.selectedSuburbs = Array.from(this.modalSelectedSet);
-      }
-    } else if (type === 'vibe') {
-      if (this.modalSelectedSet.size === 0 || this.modalSelectedSet.has('All') || this.modalSelectedSet.has('all')) {
-        this.selectedVibes = [];
-      } else {
-        this.selectedVibes = Array.from(this.modalSelectedSet);
-      }
-    } else if (type === 'category') {
-      if (this.modalSelectedSet.size === 0 || this.modalSelectedSet.has('All') || this.modalSelectedSet.has('all')) {
-        this.selectedCategories = [];
-      } else {
-        this.selectedCategories = Array.from(this.modalSelectedSet);
+    if (!this.draftState) this.initDraftStateFromCurrent();
+    if (this.currentModalType === 'date' || this.modalSelectedSet.size > 0) {
+      if (this.currentModalType && this.currentModalType !== 'all') {
+        this.syncDraftFromModalSet(this.currentModalType);
       }
     }
+
+    const d = this.draftState;
+    if (d.dateRange === 'custom') {
+      const s = d.customStart || document.getElementById('modal-date-start')?.value || null;
+      const e = d.customEnd || document.getElementById('modal-date-end')?.value || null;
+      if (s && e) {
+        this.customStart = s <= e ? s : e;
+        this.customEnd = s <= e ? e : s;
+      } else {
+        if (typeof app !== 'undefined' && app.showToast) app.showToast('Pick both a start and end date 📅');
+        return;
+      }
+    } else {
+      this.customStart = null;
+      this.customEnd = null;
+    }
+
+    this.activeDateRange = d.dateRange || this.defaultDateRange || 'this_week';
+    this.selectedDates = [...(d.selectedDates || [])];
+    this.selectedSuburbs = [...(d.suburbs || [])];
+    this.selectedVibes = [...(d.vibes || [])];
+    this.selectedCategories = [...(d.categories || [])];
+    this.priceTier = d.priceTier || 'any';
+    this.sortBy = d.sortBy || 'recommended';
+    this.currentMood = 'all';
+    this.activeFilter = 'all';
 
     this.closeFilterModal();
     this.updateFilterHeaderBadges();
@@ -2020,124 +2412,35 @@ const discover = {
   },
 
   updateFilterHeaderBadges() {
-    // 1. Date (including header 📅 button and the 📅 calendar chip)
-    // "This Week" is the default, so it doesn't count as an extra filter
     const isDateFiltered = !this.isDefaultDate();
-    const dateLabel = this.getDateRangeLabel();
     this.updateDateChipLabels();
-    const btnHeaderDate = document.getElementById('btn-header-date');
-    const headerDateDot = document.getElementById('header-date-dot');
-    if (btnHeaderDate) btnHeaderDate.classList.toggle('filter-active', isDateFiltered);
-    if (headerDateDot) headerDateDot.classList.toggle('hidden', !isDateFiltered);
 
-    // Header 🎯 Suburb & Category Filter button
-    const isOtherFiltered = this.selectedSuburbs.length > 0 || this.selectedVibes.length > 0 || this.selectedCategories.length > 0;
-    const btnHeaderFilter = document.getElementById('btn-header-filter');
-    const headerFilterDot = document.getElementById('header-filter-dot');
-    if (btnHeaderFilter) btnHeaderFilter.classList.toggle('filter-active', isOtherFiltered);
-    if (headerFilterDot) headerFilterDot.classList.toggle('hidden', !isOtherFiltered);
-
-    ['f', 'sw-f', 'map-f'].forEach(prefix => {
-      const dateVal = document.getElementById(`${prefix}-val-date`);
-      const dateBadge = document.getElementById(`${prefix}-badge-date`);
-      const dateCard = document.getElementById(`${prefix}-hdr-date`);
-      if (dateVal) dateVal.textContent = dateLabel;
-      if (dateBadge) dateBadge.classList.toggle('hidden', !isDateFiltered);
-      if (dateCard) dateCard.classList.toggle('filter-active', isDateFiltered);
-    });
-
-    // 2. Suburb / Region
+    // Update Suburb pill label
     const subCount = this.selectedSuburbs.length;
     let subLabel = 'South East QLD';
     if (subCount === 1) {
-      const found = this.filterDefinitions.suburb.options.find(o => o.id === this.selectedSuburbs[0]);
-      subLabel = found ? (found.shortLabel || this.selectedSuburbs[0]) : this.selectedSuburbs[0];
+      if (this.selectedSuburbs[0] === 'Brisbane') {
+        subLabel = 'All Brisbane';
+      } else {
+        const found = this.filterDefinitions.suburb.options.find(o => o.id === this.selectedSuburbs[0]);
+        subLabel = found ? (found.shortLabel || this.selectedSuburbs[0]) : this.selectedSuburbs[0];
+      }
     } else if (subCount === 2) {
       subLabel = `${this.selectedSuburbs[0]} + 1`;
     } else if (subCount > 2) {
-      // Check if selection matches a named region shortcut
-      const regMatch = (this.suburbRegions || []).find(r => r.suburbs.length === subCount && r.suburbs.every(s => this.selectedSuburbs.includes(s)));
-      subLabel = regMatch ? regMatch.label.replace(/^[^\w]+/, '').trim() : `${subCount} Areas`;
+      subLabel = `${subCount} Areas`;
     }
     const subLabelEl = document.getElementById('suburb-chip-label');
     if (subLabelEl) subLabelEl.textContent = subCount === 0 ? 'South East QLD' : subLabel;
     const subBtn = document.getElementById('mood-chip-suburb');
     if (subBtn) subBtn.classList.toggle('active', subCount > 0);
 
-    ['f', 'map-f'].forEach(prefix => {
-      const subVal = document.getElementById(`${prefix}-val-suburb`);
-      const subBadge = document.getElementById(`${prefix}-badge-suburb`);
-      const subCard = document.getElementById(`${prefix}-hdr-suburb`);
-      if (subVal) subVal.textContent = subLabel;
-      if (subBadge) {
-        subBadge.textContent = subCount;
-        subBadge.classList.toggle('hidden', subCount === 0);
-      }
-      if (subCard) subCard.classList.toggle('filter-active', subCount > 0);
-    });
-
-    // 3. Vibe
-    const vibeCount = this.selectedVibes.length;
-    let vibeLabel = '💫 All Vibes';
-    if (vibeCount === 1) {
-      const found = this.filterDefinitions.vibe.options.find(o => o.id === this.selectedVibes[0]);
-      vibeLabel = found ? found.label.split(' ')[1] || this.selectedVibes[0] : this.selectedVibes[0];
-    } else if (vibeCount === 2) {
-      vibeLabel = `${this.selectedVibes[0]} + 1`;
-    } else if (vibeCount > 2) {
-      vibeLabel = `${vibeCount} Vibes`;
-    }
-
-    ['f', 'map-f'].forEach(prefix => {
-      const vibeVal = document.getElementById(`${prefix}-val-vibe`);
-      const vibeBadge = document.getElementById(`${prefix}-badge-vibe`);
-      const vibeCard = document.getElementById(`${prefix}-hdr-vibe`);
-      if (vibeVal) vibeVal.textContent = vibeLabel;
-      if (vibeBadge) {
-        vibeBadge.textContent = vibeCount;
-        vibeBadge.classList.toggle('hidden', vibeCount === 0);
-      }
-      if (vibeCard) vibeCard.classList.toggle('filter-active', vibeCount > 0);
-    });
-
-    // 4. Category
-    const catCount = this.selectedCategories.length;
-    let catLabel = '🌟 All Activities';
-    if (catCount === 1) {
-      const found = this.filterDefinitions.category.options.find(o => o.id === this.selectedCategories[0]);
-      catLabel = found ? found.label.split(' ')[1] || this.selectedCategories[0] : this.selectedCategories[0];
-    } else if (catCount === 2) {
-      catLabel = `${this.selectedCategories[0]} + 1`;
-    } else if (catCount > 2) {
-      catLabel = `${catCount} Activities`;
-    }
-
-    ['f', 'map-f'].forEach(prefix => {
-      const catVal = document.getElementById(`${prefix}-val-category`);
-      const catBadge = document.getElementById(`${prefix}-badge-category`);
-      const catCard = document.getElementById(`${prefix}-hdr-category`);
-      if (catVal) catVal.textContent = catLabel;
-      if (catBadge) {
-        catBadge.textContent = catCount;
-        catBadge.classList.toggle('hidden', catCount === 0);
-      }
-      if (catCard) catCard.classList.toggle('filter-active', catCount > 0);
-    });
-
-    // Show/hide clear all filters buttons on discover and map views
-    const anyActive = isDateFiltered || subCount > 0 || vibeCount > 0 || catCount > 0 || this.activeFilter !== 'all' || this.activeIntent !== 'all';
+    const anyActive = isDateFiltered || subCount > 0 || this.selectedVibes.length > 0 || this.selectedCategories.length > 0 || this.priceTier !== 'any' || this.sortBy !== 'recommended' || this.activeIntent !== 'all';
     const clearBtn = document.getElementById('btn-clear-all-filters');
     if (clearBtn) clearBtn.classList.toggle('hidden', !anyActive);
-    const mapClearBtn = document.getElementById('map-btn-clear-filters');
-    if (mapClearBtn) mapClearBtn.classList.toggle('hidden', !anyActive);
 
     this.syncIntentUI();
     this.updateActiveFilterPillBar();
-
-    // Synchronize Map filter markers if map initialized
-    if (typeof mapView !== 'undefined' && mapView.renderMarkers) {
-      mapView.renderMarkers();
-    }
   },
 
   getDateRangeLabel() {
@@ -2161,21 +2464,19 @@ const discover = {
     this.selectedDates = [];
     this.customStart = null;
     this.customEnd = null;
+    this.priceTier = 'any';
+    this.sortBy = 'recommended';
     this.activeFilter = 'all';
     this.currentMood = 'all';
     this.searchQuery = '';
-    
-    document.querySelectorAll('.mood-chip').forEach(c => {
-      c.classList.toggle('active', c.dataset.mood === 'all');
-    });
 
     const sInput = document.getElementById('discover-search-input');
     if (sInput) sInput.value = '';
     const clearSearchBtn = document.getElementById('discover-search-clear');
     if (clearSearchBtn) clearSearchBtn.classList.add('hidden');
+    const hdrBtn = document.getElementById('btn-header-search');
+    if (hdrBtn) hdrBtn.classList.remove('filter-active');
 
-    this.syncIntentUI();
-    this.updateActiveFilterPillBar();
     this.updateFilterHeaderBadges();
     this.loadEvents(true);
   },

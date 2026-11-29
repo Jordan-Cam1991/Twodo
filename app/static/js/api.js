@@ -426,21 +426,32 @@ const api = {
     return arr.map(t => String(t || '').trim().toLowerCase()).filter(Boolean);
   },
 
+  isFreeEvent(ev) {
+    if (!ev) return false;
+    const priceLower = String(ev.price_str || ev.price || '').trim().toLowerCase();
+    const tags = this.getEventTags(ev);
+    if (/^(free|free entry|free event|\$0)\b/.test(priceLower) || priceLower.includes('free entry')) return true;
+    if (priceLower.includes('free') && !priceLower.includes('trial') && !/\$\d/.test(priceLower)) return true;
+    return tags.some(t => ['free', 'free entry', 'free event'].includes(t));
+  },
+
   isBudgetOrFreeEvent(ev) {
     if (!ev) return false;
+    if (this.isFreeEvent(ev)) return true;
     const priceLower = String(ev.price_str || ev.price || '').toLowerCase();
     const m = priceLower.match(/\$(\d+)/);
     const minDollar = m ? parseInt(m[1], 10) : null;
     const tags = this.getEventTags(ev);
-    if (priceLower.includes('free') || priceLower === '$' || (minDollar !== null && minDollar <= 30)) return true;
-    return tags.some(t => ['budget', 'free', 'free entry', 'free event', 'budget friendly', 'cheap'].includes(t));
+    if (priceLower === '$' || (minDollar !== null && minDollar <= 30)) return true;
+    return tags.some(t => ['budget', 'budget friendly', 'cheap'].includes(t));
   },
 
   isLateNightEvent(ev) {
     if (!ev) return false;
     const tags = this.getEventTags(ev);
     if (tags.some(t => ['late night', 'late-night', 'night event', 'late night desserts'].includes(t))) return true;
-    if (/\b(19|20|21|22|23):\d{2}\b|\b(7|8|9|10|11)(:\d{2})?\s*pm\b/i.test(String(ev.time_str || ''))) return true;
+    const timeText = `${ev.time_str || ''} ${ev.start_date || ''}`;
+    if (/\b(20|21|22|23):\d{2}\b|\b(8|9|10|11)(:\d{2})?\s*pm\b|\bpast 8pm\b/i.test(timeText)) return true;
     return this.matchWords(`${ev.title || ''} ${tags.join(' ')}`, ['speakeasy', 'cocktail lounge', 'whisky den', 'piano lounge']);
   },
 
@@ -802,31 +813,55 @@ const api = {
         }
       }
 
-      // Suburb / Region filter (matches structured area/location fields, never unrelated description prose)
+      // Suburb / Region filter (word-boundary matching on structured location/area fields)
       if (selectedSubs.length > 0) {
         const evSubLoc = `${ev.suburb || ''} ${ev.area || ''} ${ev.location_name || ''} ${ev.location || ''}`.toLowerCase();
         const evTitleTags = `${ev.title || ''} ${(Array.isArray(ev.tags) ? ev.tags.join(' ') : '')}`.toLowerCase();
+        const evLocCombined = `${evSubLoc} ${evTitleTags}`;
         const evArea = (ev.area || '').toLowerCase();
 
         const SUBURB_ALIASES = {
-          'mount coot-tha': ['mount coot-tha', 'mt coot-tha', 'coot-tha', 'toowong', 'st lucia', 'indooroopilly', 'graceville', 'sherwood', 'planetarium'],
+          'fortitude valley': ['fortitude valley', 'james st', 'james street', 'bowen hills', 'brunswick st', 'chinatown', 'triffid', 'the triffid', 'fortitude music hall', 'tivoli', 'the tivoli', 'netherworld', 'calile', 'howard smith'],
+          'south bank': ['south bank', 'south brisbane', 'qpac', 'qagoma', 'goma', 'fish lane', 'queensland museum', 'cultural precinct', 'brisbane convention'],
+          'west end': ['west end', 'highgate hill', 'davies park', 'montague rd', 'boundary st'],
+          'brisbane cbd': ['brisbane cbd', 'brisbane city', 'cbd', 'riverfront', 'queen st', 'queen street', 'eagle st', 'eagle street', 'customs house', 'city hall', "queen's wharf", 'queens wharf', 'burnett lane', 'adelaide st', 'george st', 'roma st', 'roma street', 'elizabeth picture', 'museum of brisbane'],
+          'new farm': ['new farm', 'teneriffe', 'newstead', 'gasworks', 'powerhouse', 'brisbane powerhouse', 'merthyr', 'howard smith', 'triffid', 'wilson outlook'],
+          'paddington': ['paddington', 'rosalie', 'milton', 'red hill', 'bardon', 'latrobe terrace', 'given terrace', 'caxton st', 'suncorp stadium', 'suncorp', 'sit down comedy', 'paddo tavern', 'blue room cinebar'],
+          'woolloongabba': ['woolloongabba', 'kangaroo point', 'the gabba', 'gabba', 'east brisbane', 'coorparoo', 'stones corner', 'princess theatre', 'morrison hotel', 'story bridge', 'captain burke', 'riverlife'],
+          'bulimba': ['bulimba', 'hawthorne', 'morningside', 'balmoral', 'oxford st', 'murarrie'],
+          'hamilton': ['hamilton', 'ascot', 'northshore', 'eat street', 'portside', 'dendy portside', 'hendra', 'eagle farm', 'doomben', 'racecourse rd'],
+          'sunnybank': ['sunnybank', 'macgregor', 'robertson', 'eight mile plains', 'runcorn', 'karawatha', 'mt gravatt', 'mount gravatt', 'qsac', 'nathan', 'upper mt gravatt', 'garden city'],
+          'inner north': ['inner north', 'albion', 'windsor', 'kedron', 'nundah', 'clayfield', 'newmarket', 'enoggera', 'ashgrove', 'everton park', 'wilston', 'northgate', 'herston', 'victoria park', 'chermside', 'zillmere', 'eatons hill', 'northey st', 'boondall', 'entertainment centre'],
+          'bayside': ['bayside', 'manly', 'wynnum', 'sandgate', 'shorncliffe', 'redcliffe', 'scarborough', 'woody point', 'wellington point', 'cleveland', 'boondall', 'entertainment centre', 'sleeman', 'chandler', 'moreton bay'],
+          'mount coot-tha': ['mount coot-tha', 'mt coot-tha', 'coot-tha', 'toowong', 'st lucia', 'indooroopilly', 'graceville', 'sherwood', 'yeerongpilly', 'kenmore', 'brookfield', 'planetarium'],
+          'gold coast': ['gold coast', 'burleigh', 'surfers paradise', 'broadbeach', 'coolangatta', 'southport', 'miami marketta', 'currumbin', 'robina', 'cbus super stadium', 'people first stadium', 'hota'],
+          'sunshine coast': ['sunshine coast', 'noosa', 'mooloolaba', 'maroochydore', 'caloundra', 'coolum', 'eumundi', 'nightquarter'],
+          'ipswich': ['ipswich', 'springfield', 'brookwater', 'swanbank', 'goodna', 'oxley', 'inala'],
+          'logan': ['logan', 'daisy hill', 'springwood', 'beenleigh', 'flagstone', 'loganholme', 'acacia ridge'],
           'seq day escape': ['seq day escape', 'islands, coast & hinterland', 'moreton island', 'tangalooma', 'north stradbroke', 'point lookout', 'tamborine', 'maleny', 'montville', 'glass house', 'springbrook', 'canungra', 'kooroomba', "o'reilly"],
-          'inner north & coast': ['inner north', 'bayside', 'manly', 'redcliffe', 'shorncliffe', 'sandgate', 'albion', 'windsor', 'kedron', 'nundah', 'clayfield', 'enoggera', 'ascot', 'hamilton', 'northshore'],
-          'south bank': ['south bank', 'south brisbane', 'qpac', 'qagoma', 'goma', 'fish lane'],
-          'brisbane cbd': ['brisbane cbd', 'brisbane city', 'riverfront', 'queen st', 'eagle st', 'customs house', 'city hall']
+          'stay-in': ['stay-in', 'at home']
         };
 
         const matchesAnySub = selectedSubs.some(s => {
-          if (s === 'brisbane') {
-            const isNonBrisbane = evArea.includes('gold coast') || evArea.includes('sunshine coast') || evArea.includes('ipswich') || evArea.includes('logan') || evArea.includes('islands, coast') || evArea.includes('at home');
+          if (s === 'brisbane' || s === 'all brisbane') {
+            const isNonBrisbane = evArea.includes('gold coast') || evArea.includes('sunshine coast') || evArea.includes('ipswich') || evArea.includes('logan') || evArea.includes('islands, coast') || evArea.includes('at home') || this.matchWords(evSubLoc, ['gold coast', 'sunshine coast', 'noosa', 'surfers paradise', 'burleigh', 'ipswich', 'logan', 'stay-in']);
             return !isNonBrisbane;
           }
           const terms = SUBURB_ALIASES[s] || [s];
-          return terms.some(term => evSubLoc.includes(term) || this.matchWords(`${evSubLoc} ${evTitleTags}`, [term]));
+          return this.matchWords(evLocCombined, terms);
         });
         if (!matchesAnySub) {
           continue;
         }
+      }
+
+      // Price Tier filter ('free' | 'budget')
+      const priceTier = String(params.price_tier || 'any').toLowerCase();
+      if (priceTier === 'free' && !this.isFreeEvent(ev)) {
+        continue;
+      }
+      if (priceTier === 'budget' && !this.isBudgetOrFreeEvent(ev)) {
+        continue;
       }
 
       // Vibe filter (reuses structured tags, price & late-night checks)
@@ -836,7 +871,8 @@ const api = {
         const evStructured = `${ev.vibe || ''} ${ev.category || ''} ${ev.price_str || ''} ${ev.time_str || ''} ${evTagsStr} ${ev.title || ''}`.toLowerCase();
 
         const matchesAnyVibe = selectedVibes.some(v => {
-          if (v === 'budget' || v === 'free') return this.isBudgetOrFreeEvent(ev);
+          if (v === 'free') return this.isFreeEvent(ev);
+          if (v === 'budget') return this.isBudgetOrFreeEvent(ev);
           if (v === 'late night') return this.isLateNightEvent(ev);
           if (v === 'stay-in') return evTags.includes('stay-in') || this.matchWords(`${evStructured} ${ev.location || ''}`, ['stay-in', 'at home']);
           if (v === 'rooftop') return this.matchWords(evStructured, ['rooftop', 'rooftops', 'skyline', 'sky deck', 'overwater']);
@@ -923,9 +959,8 @@ const api = {
 
     const dateCtx = this.resolveDateFilterContext(params);
     const prioritizeSpecificDates = params.feed_mode === 'special' && dateCtx.mode !== 'all';
+    const sortBy = params.sort_by || 'recommended';
 
-    // Sort: when specific day(s)/range are active in Special Events, put single-day & in-window events on top,
-    // followed by multi-day overlaps, then long-running seasons/cinemas; otherwise prioritize couple votes/matches.
     results.sort((a, b) => {
       const score = x => {
         let s = 0;
@@ -935,6 +970,19 @@ const api = {
         if (x.u1_vote === 'love' || x.u2_vote === 'love') s += 10;
         return s;
       };
+      if (sortBy === 'free_first') {
+        const priceRank = x => (this.isFreeEvent(x) ? 0 : (this.isBudgetOrFreeEvent(x) ? 1 : 2));
+        const pDiff = priceRank(a) - priceRank(b);
+        if (pDiff !== 0) return pDiff;
+      }
+      if (sortBy === 'soonest' && params.feed_mode === 'special') {
+        if (prioritizeSpecificDates) {
+          const tierDiff = this.getDatePriorityTier(a, dateCtx) - this.getDatePriorityTier(b, dateCtx);
+          if (tierDiff !== 0) return tierDiff;
+          return this.getEffectiveSortKey(a, dateCtx).localeCompare(this.getEffectiveSortKey(b, dateCtx));
+        }
+        return String(a.start_date || '9999-12-31').localeCompare(String(b.start_date || '9999-12-31'));
+      }
       if (prioritizeSpecificDates) {
         const tierDiff = this.getDatePriorityTier(a, dateCtx) - this.getDatePriorityTier(b, dateCtx);
         if (tierDiff !== 0) return tierDiff;
