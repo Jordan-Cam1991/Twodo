@@ -908,12 +908,14 @@ const discover = {
       this.updateFilterHeaderBadges();
       this.updateModeSwitcherCounts();
       this.renderSubIntentBars();
+      if (typeof app !== 'undefined' && app.activeTab === 'pick') this.renderConcierge();
       return;
     }
 
     this._lastRenderSig = nextSig;
     this.renderEvents();
     this.updateFilterHeaderBadges();
+    if (typeof app !== 'undefined' && app.activeTab === 'pick') this.renderConcierge();
   },
 
   renderEvents() {
@@ -1338,24 +1340,44 @@ const discover = {
   // 15-SECOND COUPLE DATE CONCIERGE (3 Quick Choices → Top 3 Hand-Picked Ideas)
   // ---------------------------------------------------------------------------
   openConcierge() {
+    const intentMap = {
+      eat_drink: 'eat_drink',
+      anytime_food: 'eat_drink',
+      anytime_date_night: 'eat_drink',
+      activity: 'activity',
+      anytime_sports: 'activity',
+      anytime_arts: 'activity',
+      anytime_workshops: 'activity',
+      special_festivals: 'activity',
+      outdoors: 'outdoors',
+      anytime_outdoor: 'outdoors',
+      anytime_sightseeing: 'outdoors',
+      special_outdoors: 'outdoors',
+      low_key: 'low_key',
+      whats_on: 'whats_on',
+      special_music: 'whats_on',
+      special_sports: 'whats_on',
+      special_shows: 'whats_on',
+      special_markets: 'whats_on',
+      anytime_music: 'whats_on',
+      anytime_shows: 'whats_on',
+      anytime_markets: 'whats_on'
+    };
     this.conciergeState = {
-      intent: this.activeIntent !== 'all' ? this.activeIntent : 'eat_drink',
-      when: 'tonight',
-      vibe: 'any',
+      intent: intentMap[this.activeIntent] || this.conciergeState?.intent || 'eat_drink',
+      when: this.conciergeState?.when || 'tonight',
+      vibe: this.conciergeState?.vibe || 'any',
       offset: 0
     };
-    this.renderConcierge();
-    const modal = document.getElementById('concierge-modal');
-    if (modal) {
-      modal.classList.remove('hidden');
-      document.body.style.overflow = 'hidden';
+    if (typeof app !== 'undefined' && app.navigate) {
+      app.navigate('pick');
+    } else {
+      this.renderConcierge();
     }
   },
 
   closeConcierge() {
-    const modal = document.getElementById('concierge-modal');
-    if (modal) {
-      modal.classList.add('hidden');
+    if (typeof document !== 'undefined' && document.body?.style) {
       document.body.style.overflow = '';
     }
   },
@@ -1548,7 +1570,7 @@ const discover = {
       </div>
 
       <div class="concierge-footer">
-        <button type="button" class="btn btn-secondary btn-sm" onclick="discover.closeConcierge()">Close</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="app.navigate('discover')">← Back to Discover</button>
         <button type="button" class="btn btn-primary btn-sm" onclick="discover.applyConciergeToFeed()">Browse All ${total} Matching Ideas →</button>
       </div>
     `;

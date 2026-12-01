@@ -160,7 +160,7 @@ const app = {
   },
 
   navigate(tabName) {
-    const resolvedTab = tabName === 'planner' ? 'planner' : 'discover';
+    const resolvedTab = ['discover', 'pick', 'planner'].includes(tabName) ? tabName : 'discover';
     this.activeTab = resolvedTab;
     document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
@@ -175,11 +175,15 @@ const app = {
     // Scroll back to top on navigation to make mobile vertical browsing natural
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
-    // Clear "new this week" badge and prune newly-expired events when returning to Discover
+    // Sync view state when switching tabs
     if (resolvedTab === 'discover') {
       this.clearThisWeekBadges();
       if (typeof discover !== 'undefined' && discover.loadEvents) {
         discover.loadEvents(false);
+      }
+    } else if (resolvedTab === 'pick') {
+      if (typeof discover !== 'undefined' && discover.renderConcierge) {
+        discover.renderConcierge();
       }
     } else if (resolvedTab === 'planner') {
       planner.loadPlanner();

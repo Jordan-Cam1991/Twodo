@@ -22,7 +22,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- App Styles -->
-  <link rel="stylesheet" href="css/style.css?v=7.4">
+  <link rel="stylesheet" href="css/style.css?v=7.5">
 
   <!-- Force Fresh Cache on Mobile & Safari -->
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -181,12 +181,16 @@
           </div>
         </div>
 
-        <!-- Desktop Navigation Tabs (Discover & Planner) -->
+        <!-- Desktop Navigation Tabs (Discover, Pick For Us & Planner) -->
         <nav class="nav-tabs">
           <button class="nav-btn active" data-tab="discover" onclick="app.navigate('discover')">
             <span class="nav-icon">✨</span>
             <span>Discover</span>
             <span class="planner-count hidden" id="discover-tab-badge">0</span>
+          </button>
+          <button class="nav-btn nav-btn-pick" data-tab="pick" onclick="app.navigate('pick')">
+            <span class="nav-icon">🪄</span>
+            <span>Pick For Us</span>
           </button>
           <button class="nav-btn" data-tab="planner" onclick="app.navigate('planner')">
             <span class="nav-icon">📅</span>
@@ -261,18 +265,6 @@
           <span class="feed-mode-title">Anytime Events <span class="feed-mode-badge" id="discover-anytime-count"></span></span>
         </button>
       </div>
-
-      <!-- Featured Concierge Bar: Prominent Date Picker CTA -->
-      <button type="button" class="concierge-hero-banner" id="btn-pick-for-us-hero" onclick="discover.openConcierge()">
-        <span class="concierge-hero-left">
-          <span class="concierge-hero-icon">✨</span>
-          <span class="concierge-hero-copy">
-            <strong>Pick For Us</strong>
-            <span>Get 3 tailored date ideas in seconds</span>
-          </span>
-        </span>
-        <span class="concierge-hero-cta">Surprise Us →</span>
-      </button>
 
       <!-- Quick Filter Rail: Unified Filters Sheet + 1-Tap Instant Chips -->
       <div class="discover-unified-bar">
@@ -352,13 +344,29 @@
           <p>Try resetting your filters or let TwoDo pick something great for you.</p>
           <div class="empty-state-actions">
             <button type="button" class="btn btn-primary" onclick="discover.resetFilters()">Reset All Filters</button>
-            <button type="button" class="btn btn-secondary" onclick="discover.openConcierge()">✨ Pick For Us</button>
+            <button type="button" class="btn btn-secondary" onclick="discover.openConcierge()">🪄 Pick For Us</button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- TAB 2: SHARED PLANNER & ITINERARY -->
+    <!-- TAB 2: PICK FOR US PAGE -->
+    <section id="view-pick" class="view-panel pick-page-view">
+      <div class="pick-page-shell">
+        <div class="pick-page-header">
+          <span class="concierge-header-badge">🪄</span>
+          <div class="pick-page-header-copy">
+            <h2 class="pick-page-title">Pick For Us</h2>
+            <p class="pick-page-sub">Choose your mood, timing &amp; budget for 3 hand-picked date ideas</p>
+          </div>
+        </div>
+        <div id="concierge-body" class="concierge-body pick-page-body">
+          <!-- Dynamically rendered by discover.renderConcierge() -->
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SHARED PLANNER & ITINERARY -->
     <section id="view-planner" class="view-panel gcal-planner-view">
       <!-- Google Calendar Sticky Top App Bar -->
       <header class="gcal-topbar">
@@ -1107,24 +1115,6 @@
   </div>
 
   <!-- 15-SECOND COUPLE DATE CONCIERGE MODAL -->
-  <div id="concierge-modal" class="modal-overlay hidden" onclick="if(event.target.id === 'concierge-modal') discover.closeConcierge()">
-    <div class="modal-card concierge-modal-card" onclick="event.stopPropagation()">
-      <div class="modal-header concierge-modal-header">
-        <div style="display:flex; align-items:center; gap:0.6rem;">
-          <span class="concierge-header-badge">✨</span>
-          <div>
-            <h3 style="margin:0; font-size:1.2rem;">Pick For Us</h3>
-          </div>
-        </div>
-        <button type="button" class="close-btn" onclick="discover.closeConcierge()" title="Close">✕</button>
-      </div>
-
-      <div id="concierge-body" class="concierge-body">
-        <!-- Dynamically rendered by discover.renderConcierge() -->
-      </div>
-    </div>
-  </div>
-
   <!-- DYNAMIC FILTER POP-UP MODAL (Bottom Sheet on Mobile, Dialog on Desktop) -->
   <div id="filter-modal" class="modal-overlay hidden" onclick="discover.handleModalOverlayClick(event)">
     <div class="modal-card filter-modal-card" onclick="event.stopPropagation()">
@@ -1186,12 +1176,16 @@
     </div>
   </div>
 
-  <!-- Fixed Mobile Bottom Navigation Bar (Discover & Planner) -->
+  <!-- Fixed Mobile Bottom Navigation Bar (Discover, Pick For Us & Planner) -->
   <nav class="mobile-bottom-bar" id="mobile-bottom-nav">
     <button class="mobile-nav-item active" data-tab="discover" onclick="app.navigate('discover')">
       <span class="m-icon">✨</span>
       <span class="m-label">Discover</span>
       <span class="m-badge count hidden" id="m-discover-badge">0</span>
+    </button>
+    <button class="mobile-nav-item mobile-nav-pick" data-tab="pick" onclick="app.navigate('pick')">
+      <span class="m-icon">🪄</span>
+      <span class="m-label">Pick For Us</span>
     </button>
     <button class="mobile-nav-item" data-tab="planner" onclick="app.navigate('planner')">
       <span class="m-icon">📅</span>
@@ -1220,8 +1214,8 @@
   <script src="js/auth-ui.js?v=6.1"></script>
   <script src="js/events_data.js?v=7.1"></script>
   <script src="js/api.js?v=7.8"></script>
-  <script src="js/discover.js?v=7.6"></script>
+  <script src="js/discover.js?v=7.7"></script>
   <script src="js/planner.js?v=7.5"></script>
-  <script src="js/app.js?v=7.2"></script>
+  <script src="js/app.js?v=7.3"></script>
 </body>
 </html>
