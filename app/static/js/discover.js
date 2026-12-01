@@ -1393,6 +1393,43 @@ const discover = {
     this.renderConcierge();
   },
 
+  /** Roll a fresh random mood + offset combination that guarantees date matches. */
+  rollRandomConcierge() {
+    const intents = ['eat_drink', 'activity', 'whats_on', 'outdoors', 'low_key', 'surprise'];
+    const whens = ['tonight', 'day', 'weekend', 'late_night'];
+    const vibes = ['any', 'budget', 'treat', 'indoor'];
+    const pickRandom = arr => arr[Math.floor(Math.random() * arr.length)];
+
+    this.conciergeState.intent = pickRandom(intents);
+    this.conciergeState.when = pickRandom(whens);
+    this.conciergeState.vibe = pickRandom(vibes);
+
+    let matches = this.getConciergeMatches();
+    if (matches.length === 0) {
+      this.conciergeState.vibe = 'any';
+      matches = this.getConciergeMatches();
+    }
+    if (matches.length === 0) {
+      this.conciergeState.intent = 'surprise';
+      matches = this.getConciergeMatches();
+    }
+    this.conciergeState.offset = matches.length > 3 ? Math.floor(Math.random() * matches.length) : 0;
+    this.renderConcierge();
+  },
+
+  /** Build a concise "why we picked this" label tailored to the active concierge filters. */
+  buildPickReasonLabel(ev, st) {
+    if (ev.planner_id) return '✅ Already on your shared planner';
+    if (st.vibe === 'indoor') return '🌧️ Cosy indoor date spot';
+    if (st.vibe === 'budget') return '⚡ Great value under $30';
+    if (st.vibe === 'treat') return '🍷 Special treat night out';
+    if (!ev.ongoing) return '🎟️ Live dated event while it’s on';
+    if (st.when === 'weekend') return '🥂 Top weekend pick together';
+    if (st.when === 'day') return '☀️ Sunny daytime date idea';
+    if (st.when === 'late_night') return '🌙 Great for after hours';
+    return '💖 Curated for your next date';
+  },
+
   applyConciergeToFeed() {
     const st = this.conciergeState;
     if (st.intent === 'whats_on') {
@@ -1474,27 +1511,30 @@ const discover = {
     const activeVoter = app.getActiveVoterName();
     const u1 = isSolo ? activeVoter : (app.profile?.user1_name || 'Emma');
     const u2 = isSolo ? 'Partner' : (app.profile?.user2_name || 'Jordan');
-    const partnerName = activeVoter === u1 ? u2 : u1;
+    const heroHeading = (!isSolo && u2 && u2 !== 'Partner')
+      ? `${this.escapeHtml(u1)} &amp; ${this.escapeHtml(u2)}'s Concierge`
+      : `${this.escapeHtml(activeVoter)}'s Date Concierge`;
+    const cityName = (typeof app !== 'undefined' && app.currentCity) ? app.currentCity : 'Brisbane';
 
     const intentOpts = [
-      { id: 'eat_drink', label: '🍽️ Eat & Drink' },
-      { id: 'activity', label: '🎯 Fun Activity' },
-      { id: 'whats_on', label: '🎟️ Live Show / Event' },
-      { id: 'outdoors', label: '🌿 Outdoors' },
-      { id: 'low_key', label: '🌙 Low-Key' },
-      { id: 'surprise', label: '🎲 Surprise Us' }
+      { id: 'eat_drink', icon: '🍽️', title: 'Eat &amp; Drink', sub: 'Dinner, bars &amp; cafes' },
+      { id: 'activity', icon: '🎯', title: 'Fun Activity', sub: 'Games, pottery &amp; chill' },
+      { id: 'whats_on', icon: '🎟️', title: 'Live Show', sub: 'Gigs, comedy &amp; sports' },
+      { id: 'outdoors', icon: '🌿', title: 'Outdoors', sub: 'Lookouts &amp; walks' },
+      { id: 'low_key', icon: '🌙', title: 'Low-Key', sub: 'Cosy &amp; easy-going' },
+      { id: 'surprise', icon: '🎲', title: 'Surprise Us', sub: 'Mix it all up' }
     ];
     const whenOpts = [
-      { id: 'tonight', label: '🔥 Tonight / Evening' },
-      { id: 'day', label: '☀️ Day Date / Brunch' },
-      { id: 'weekend', label: '🥂 This Weekend' },
-      { id: 'late_night', label: '🌙 Late Night' }
+      { id: 'tonight', label: '🔥 Tonight', short: 'Tonight' },
+      { id: 'day', label: '☀️ Day Date', short: 'Day Date' },
+      { id: 'weekend', label: '🥂 Weekend', short: 'This Weekend' },
+      { id: 'late_night', label: '🌙 Late Night', short: 'Late Night' }
     ];
     const vibeOpts = [
       { id: 'any', label: '💫 Any Budget' },
-      { id: 'budget', label: '⚡ Free / Under $30' },
-      { id: 'treat', label: '🍷 Treat Ourselves' },
-      { id: 'indoor', label: '🌧️ Indoor & Cozy' }
+      { id: 'budget', label: '⚡ Free / ≤$30' },
+      { id: 'treat', label: '🍷 Treat Night' },
+      { id: 'indoor', label: '🌧️ Indoor Cosy' }
     ];
 
     const matches = this.getConciergeMatches();
@@ -1504,74 +1544,130 @@ const discover = {
     for (let i = 0; i < Math.min(3, total); i++) {
       picks.push(matches[(startIdx + i) % total]);
     }
+    const whenMeta = whenOpts.find(w => w.id === st.when) || whenOpts[0];
+    const rankLabels = ['✨ #1 Top Pick', '🔥 #2 Runner-Up', '💎 #3 Hidden Gem'];
 
     body.innerHTML = `
-      <div class="concierge-steps">
+      <div class="pick-hero-card">
+        <div class="pick-hero-top">
+          <div class="pick-hero-copy">
+            <span class="pick-hero-eyebrow">🪄 Guided Date Concierge</span>
+            <h2 class="pick-hero-title">${heroHeading}</h2>
+            <p class="pick-hero-sub">${total} curated ${this.escapeHtml(cityName)} ideas ready for ${this.escapeHtml(whenMeta.short)}</p>
+          </div>
+          <button type="button" class="pick-surprise-btn" onclick="discover.rollRandomConcierge()" title="Roll a random mood, time and vibe">
+            🎲 Surprise Roll
+          </button>
+        </div>
+      </div>
+
+      <div class="concierge-steps pick-steps-card">
         <div class="concierge-step-row">
           <span class="concierge-step-label">1. What are you feeling?</span>
-          <div class="concierge-pills">
-            ${intentOpts.map(o => `<button type="button" class="concierge-opt-pill ${st.intent === o.id ? 'active' : ''}" onclick="discover.setConciergeOption('intent', '${o.id}')">${o.label}</button>`).join('')}
+          <div class="pick-mood-grid">
+            ${intentOpts.map(o => `
+              <button type="button" class="pick-mood-tile ${st.intent === o.id ? 'active' : ''}" onclick="discover.setConciergeOption('intent', '${o.id}')">
+                <span class="pick-mood-icon">${o.icon}</span>
+                <span class="pick-mood-text">
+                  <strong>${o.title}</strong>
+                  <span>${o.sub}</span>
+                </span>
+              </button>
+            `).join('')}
           </div>
         </div>
-        <div class="concierge-step-row">
-          <span class="concierge-step-label">2. When?</span>
-          <div class="concierge-pills">
-            ${whenOpts.map(o => `<button type="button" class="concierge-opt-pill ${st.when === o.id ? 'active' : ''}" onclick="discover.setConciergeOption('when', '${o.id}')">${o.label}</button>`).join('')}
+
+        <div class="pick-substeps-row">
+          <div class="concierge-step-row">
+            <span class="concierge-step-label">2. When?</span>
+            <div class="concierge-pills">
+              ${whenOpts.map(o => `<button type="button" class="concierge-opt-pill ${st.when === o.id ? 'active' : ''}" onclick="discover.setConciergeOption('when', '${o.id}')">${o.label}</button>`).join('')}
+            </div>
           </div>
-        </div>
-        <div class="concierge-step-row">
-          <span class="concierge-step-label">3. Vibe &amp; Budget?</span>
-          <div class="concierge-pills">
-            ${vibeOpts.map(o => `<button type="button" class="concierge-opt-pill ${st.vibe === o.id ? 'active' : ''}" onclick="discover.setConciergeOption('vibe', '${o.id}')">${o.label}</button>`).join('')}
+          <div class="concierge-step-row">
+            <span class="concierge-step-label">3. Budget &amp; Setting?</span>
+            <div class="concierge-pills">
+              ${vibeOpts.map(o => `<button type="button" class="concierge-opt-pill ${st.vibe === o.id ? 'active' : ''}" onclick="discover.setConciergeOption('vibe', '${o.id}')">${o.label}</button>`).join('')}
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="concierge-results-header">
-        <span>🎯 Top 3 Picks For You (${total} matching)</span>
+      <div class="pick-results-bar">
+        <div class="pick-results-heading">
+          <span>🎯 Your 3 Tailored Picks</span>
+          <span class="pick-match-pill">${total} matching</span>
+        </div>
         ${total > 3 ? `<button type="button" class="btn-concierge-shuffle" onclick="discover.dealConciergePicks()">🔄 Deal 3 New Picks</button>` : ''}
       </div>
 
-      <div class="concierge-picks-list">
+      <div class="pick-cards-stack">
         ${picks.length === 0 ? `
-          <div style="text-align:center; padding:1.5rem; color:var(--text-muted);">
-            No exact matches for that combo — try tapping <strong>💫 Any Budget</strong> or <strong>🎲 Surprise Us</strong>!
+          <div class="pick-empty-card">
+            <span class="pick-empty-emoji">🔮</span>
+            <h4>No exact matches for that combo</h4>
+            <p>Try loosening your budget filter or roll a completely fresh mix.</p>
+            <div class="empty-state-actions">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="discover.setConciergeOption('vibe', 'any')">💫 Show Any Budget</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="discover.rollRandomConcierge()">🎲 Surprise Roll</button>
+            </div>
           </div>
         ` : picks.map((ev, idx) => {
-          const locLabel = ev.location || ev.location_name || ev.city || 'Brisbane';
+          const locLabel = ev.location || ev.location_name || cityName;
           const priceLabel = ev.price || ev.price_str || ev.price_level || '$$';
+          const catBadge = ev.category || (ev.ongoing ? 'Anytime Event' : 'Special Event');
+          const modeTag = ev.ongoing ? 'Anytime Event' : 'Special Event';
+          const reasonText = this.buildPickReasonLabel(ev, st);
           const linkInfo = this.getEventLinkInfo(ev);
           const extHtml = linkInfo
-            ? `<a href="${this.escapeHtml(linkInfo.url)}" target="_blank" rel="noopener noreferrer" class="card-source-link">${linkInfo.label}</a>`
+            ? `<span class="meta-dot">•</span><a href="${this.escapeHtml(linkInfo.url)}" target="_blank" rel="noopener noreferrer" class="card-source-link">${linkInfo.label}</a>`
             : '';
+          const tipRaw = ev.insider_tip || ev.description || '';
+          const tipSnippet = tipRaw.length > 135 ? `${tipRaw.slice(0, 132).trim()}...` : tipRaw;
           const inPlanner = Boolean(ev.planner_id);
 
           return `
-            <div class="concierge-pick-card" onclick="discover.goToEventCard('${ev.id}')" style="cursor:pointer;" title="Tap to view this event card">
-              <img class="concierge-pick-img" src="${ev.image_url}" alt="${this.escapeHtml(ev.title)}" onerror="this.onerror=null;window.api?api.onImgError(this):this.src='https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80'">
-              <div class="concierge-pick-info">
-                <div class="concierge-pick-top">
-                  <span class="concierge-pick-rank">#${idx + 1} Pick · ${this.escapeHtml(priceLabel)}</span>
+            <article class="pick-feature-card ${idx === 0 ? 'is-top-pick' : ''}" style="--pick-idx:${idx};" onclick="discover.goToEventCard('${ev.id}')" title="Tap to view this event card">
+              <div class="pick-feature-media">
+                <img class="pick-feature-img" src="${this.escapeHtml(ev.image_url || '')}" alt="${this.escapeHtml(ev.title)}" onerror="this.onerror=null;window.api?api.onImgError(this):this.src='https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80'">
+                <div class="pick-feature-scrim"></div>
+                <span class="pick-rank-badge ${idx === 0 ? 'is-gold' : ''}">${rankLabels[idx] || `#${idx + 1} Pick`}</span>
+                <span class="card-price-badge">${this.escapeHtml(priceLabel)}</span>
+                <span class="pick-media-tag">${this.escapeHtml(catBadge)} · ${modeTag}</span>
+              </div>
+
+              <div class="pick-feature-body">
+                <div class="pick-reason-row">
+                  <span class="pick-reason-pill">${reasonText}</span>
                 </div>
-                <h4 class="concierge-pick-title">${this.escapeHtml(ev.title)}</h4>
-                <div class="concierge-pick-meta" onclick="event.stopPropagation()">
-                  <span>📍 ${this.escapeHtml(locLabel)}</span>
-                  <span>• ${this.formatWhen(ev)}</span>
+                <h4 class="pick-feature-title">${this.escapeHtml(ev.title)}</h4>
+                <div class="pick-feature-meta" onclick="event.stopPropagation()">
+                  <a href="https://maps.apple.com/?q=${encodeURIComponent(`${locLabel}, ${cityName}`)}" target="_blank" rel="noopener noreferrer" class="card-map-link">📍 ${this.escapeHtml(locLabel)} <span class="map-link-arrow">↗</span></a>
+                  <span class="meta-dot">•</span>
+                  <span>🗓️ ${this.formatWhen(ev)}</span>
                   ${extHtml}
                 </div>
-                <div class="concierge-pick-actions" onclick="event.stopPropagation()">
-                  <button type="button" class="btn btn-sm btn-primary" onclick="discover.closeConcierge(); planner.openScheduleModal('${ev.id}', null, ${ev.planner_id ? `'${ev.planner_id}'` : 'null'})">${inPlanner ? '✅ Added to Planner' : '📅 Add to Planner'}</button>
-                  <button type="button" class="btn btn-sm btn-secondary" onclick="discover.goToEventCard('${ev.id}')">✨ View Event Card →</button>
+                ${tipSnippet ? `
+                  <div class="pick-tip-box">${ev.insider_tip ? '💡' : '✨'} ${this.escapeHtml(tipSnippet)}</div>
+                ` : ''}
+                <div class="pick-feature-actions" onclick="event.stopPropagation()">
+                  <button type="button" class="btn-planner-card ${inPlanner ? 'in-planner' : ''}" onclick="planner.openScheduleModal('${ev.id}', null, ${ev.planner_id ? `'${ev.planner_id}'` : 'null'})">
+                    ${inPlanner ? '✅ Added to Planner' : '📅 Add to Planner'}
+                  </button>
+                  <button type="button" class="pick-view-btn" onclick="discover.goToEventCard('${ev.id}')">👀 View Card →</button>
                 </div>
               </div>
-            </div>
+            </article>
           `;
         }).join('')}
       </div>
 
-      <div class="concierge-footer">
+      <div class="concierge-footer pick-page-footer">
         <button type="button" class="btn btn-secondary btn-sm" onclick="app.navigate('discover')">← Back to Discover</button>
-        <button type="button" class="btn btn-primary btn-sm" onclick="discover.applyConciergeToFeed()">Browse All ${total} Matching Ideas →</button>
+        <div class="pick-footer-right">
+          ${total > 3 ? `<button type="button" class="btn btn-secondary btn-sm" onclick="discover.dealConciergePicks()">🎲 Shuffle</button>` : ''}
+          <button type="button" class="btn btn-primary btn-sm" onclick="discover.applyConciergeToFeed()">Browse All ${total} Ideas →</button>
+        </div>
       </div>
     `;
   },
