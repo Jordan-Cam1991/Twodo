@@ -241,7 +241,7 @@ const app = {
     this.closeLocationModal();
 
     this.showToast(`🔍 Pulling internet events for ${this.currentCity}...`);
-    await discover.loadEvents(true);
+    await discover.loadEvents(true, { resetPage: true });
   },
 
   openAddModal() {

@@ -880,7 +880,24 @@ const discover = {
     }
   },
 
-  async loadEvents(showLoading = false) {
+  /** Smoothly scroll back to an event card in Discover and briefly pulse-highlight it. */
+  scrollToEventCard(eventId, { block = 'center', highlight = true } = {}) {
+    if (!eventId || typeof document === 'undefined' || !document.querySelector) return;
+    setTimeout(() => {
+      const esc = (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') ? CSS.escape(String(eventId)) : String(eventId);
+      const card = document.querySelector(`#events-grid .event-card[data-event-id="${esc}"]`);
+      if (!card) return;
+      if (typeof card.scrollIntoView === 'function') {
+        card.scrollIntoView({ behavior: 'smooth', block });
+      }
+      if (highlight && card.classList) {
+        card.classList.add('card-highlight-pulse');
+        setTimeout(() => card.classList.remove('card-highlight-pulse'), 2800);
+      }
+    }, 60);
+  },
+
+  async loadEvents(showLoading = false, options = {}) {
     this.ensureClockRefresh();
     const reqId = (this._loadEventsReqId = (this._loadEventsReqId || 0) + 1);
     const grid = document.getElementById('events-grid');
@@ -888,7 +905,12 @@ const discover = {
       grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 3rem;"><span class="spin-icon" style="font-size:2rem; display:inline-block; animation:spin 1s infinite linear;">🔄</span><p style="margin-top:10px; color:var(--text-muted);">Searching councils, venues, galleries, Reddit, and live feeds...</p></div>';
     }
 
-    this.currentPage = 1;
+    if (options?.resetPage) {
+      this.currentPage = 1;
+    } else {
+      this.currentPage = Math.max(1, this.currentPage || 1);
+    }
+
     const params = this.getFilterParams();
     let nextEvents = [];
     try {
@@ -901,13 +923,27 @@ const discover = {
 
     if (reqId !== this._loadEventsReqId) return;
 
-    const nextSig = this.getCatalogRenderSignature(nextEvents, params, 1);
+    const focusId = options?.focusEventId ? String(options.focusEventId) : '';
+    if (focusId) {
+      const visiblePool = this.dedupeEvents(this.applyClientVisibilityFilter(nextEvents, {
+        searchQuery: this.searchQuery
+      }));
+      const idx = visiblePool.findIndex(ev => String(ev.id) === focusId);
+      if (idx >= 0) {
+        const neededPage = Math.floor(idx / this.pageSize) + 1;
+        if (neededPage > this.currentPage) this.currentPage = neededPage;
+      }
+    }
+
+    const onDiscoverTab = (typeof app === 'undefined') || !app.activeTab || app.activeTab === 'discover';
+    const nextSig = this.getCatalogRenderSignature(nextEvents, params, this.currentPage);
     app.events = nextEvents;
 
     if (this._lastRenderSig && nextSig === this._lastRenderSig && this.hasStableRenderedGrid()) {
       this.updateFilterHeaderBadges();
       this.updateModeSwitcherCounts();
       this.renderSubIntentBars();
+      if (focusId && onDiscoverTab) this.scrollToEventCard(focusId);
       if (typeof app !== 'undefined' && app.activeTab === 'pick') this.renderConcierge();
       return;
     }
@@ -915,6 +951,7 @@ const discover = {
     this._lastRenderSig = nextSig;
     this.renderEvents();
     this.updateFilterHeaderBadges();
+    if (focusId && onDiscoverTab) this.scrollToEventCard(focusId);
     if (typeof app !== 'undefined' && app.activeTab === 'pick') this.renderConcierge();
   },
 
@@ -1455,7 +1492,7 @@ const discover = {
     this.syncIntentUI();
     this.updateActiveFilterPillBar();
     this.updateFilterHeaderBadges();
-    this.loadEvents(false);
+    this.loadEvents(false, { resetPage: true });
     if (typeof app !== 'undefined' && app.activeTab !== 'discover') {
       app.navigate('discover');
     }
@@ -1696,7 +1733,7 @@ const discover = {
 
     this.syncIntentUI();
     this.updateFilterHeaderBadges();
-    await this.loadEvents(false);
+    await this.loadEvents(false, { resetPage: true });
 
     // Ensure the selected event is at the top of app.events so it is on Page 1 and immediately visible
     if (Array.isArray(app.events)) {
@@ -1711,14 +1748,7 @@ const discover = {
       }
     }
 
-    setTimeout(() => {
-      const card = document.querySelector(`#events-grid .event-card[data-event-id="${CSS.escape(String(eventId))}"]`);
-      if (card) {
-        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        card.classList.add('card-highlight-pulse');
-        setTimeout(() => card.classList.remove('card-highlight-pulse'), 2800);
-      }
-    }, 80);
+    this.scrollToEventCard(eventId);
   },
 
   getAllEventsPool() {
@@ -2494,7 +2524,7 @@ const discover = {
 
     this.closeFilterModal();
     this.updateFilterHeaderBadges();
-    this.loadEvents(true);
+    this.loadEvents(true, { resetPage: true });
   },
 
   updateFilterHeaderBadges() {
@@ -2537,7 +2567,7 @@ const discover = {
   setFilter(filter) {
     this.activeFilter = filter;
     this.updateFilterHeaderBadges();
-    this.loadEvents(true);
+    this.loadEvents(true, { resetPage: true });
   },
 
   resetFilters() {
@@ -2564,38 +2594,38 @@ const discover = {
     if (hdrBtn) hdrBtn.classList.remove('filter-active');
 
     this.updateFilterHeaderBadges();
-    this.loadEvents(true);
+    this.loadEvents(true, { resetPage: true });
   },
 
   // Legacy helper aliases for external calls
   setSuburb(suburb) {
     this.selectedSuburbs = (suburb === 'All' || !suburb) ? [] : [suburb];
     this.updateFilterHeaderBadges();
-    this.loadEvents(true);
+    this.loadEvents(true, { resetPage: true });
   },
 
   setVibe(vibe) {
     this.selectedVibes = (vibe === 'All' || !vibe) ? [] : [vibe];
     this.updateFilterHeaderBadges();
-    this.loadEvents(true);
+    this.loadEvents(true, { resetPage: true });
   },
 
   setCategory(category) {
     this.selectedCategories = (category === 'All' || !category) ? [] : [category];
     this.updateFilterHeaderBadges();
-    this.loadEvents(true);
+    this.loadEvents(true, { resetPage: true });
   },
 
   setDateRange(range) {
     this.activeDateRange = range || this.defaultDateRange;
     this.updateFilterHeaderBadges();
-    this.loadEvents(true);
+    this.loadEvents(true, { resetPage: true });
   },
 
   debounceSearch() {
     clearTimeout(this.searchDebounceTimer);
     this.searchDebounceTimer = setTimeout(() => {
-      this.loadEvents(false);
+      this.loadEvents(false, { resetPage: true });
     }, 300);
   },
 

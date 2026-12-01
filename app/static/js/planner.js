@@ -2091,7 +2091,9 @@ const planner = {
         this.selectedMonthDay = date;
       }
       await this.loadPlanner();
-      if (typeof discover !== 'undefined' && discover.loadEvents) discover.loadEvents(false);
+      if (typeof discover !== 'undefined' && discover.loadEvents) {
+        await discover.loadEvents(false, eventId ? { focusEventId: eventId } : {});
+      }
       if (typeof app !== 'undefined' && app.showToast) app.showToast('Saved to calendar!', 'success');
     } catch (err) {
       console.error('Failed saving schedule:', err);

@@ -983,7 +983,6 @@ const api = {
         let s = 0;
         if (x.match_level === 'double_love') s += 100;
         else if (x.match_level === 'mutual_interest') s += 50;
-        if (x.planner_id) s += 30;
         if (x.u1_vote === 'love' || x.u2_vote === 'love') s += 10;
         return s;
       };
