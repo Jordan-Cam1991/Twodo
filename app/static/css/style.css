@@ -6921,7 +6921,7 @@ html.device-authenticated #app-container {
 }
 
 /* ==========================================================================
-   V4.1 TOP-LEVEL MODE SWITCHER: ANYTIME PLACES VS. SPECIAL DATED EVENTS
+   V4.1 TOP-LEVEL MODE SWITCHER: SPECIAL EVENTS VS. ANYTIME EVENTS
    ========================================================================== */
 .feed-mode-switcher {
   display: grid;
@@ -6932,6 +6932,94 @@ html.device-authenticated #app-container {
   border-radius: 16px;
   margin: 0 0 0.55rem 0;
   border: 1px solid #e2e8f0;
+}
+
+/* Featured Pick For Us Banner (Prominent Discover Concierge CTA) */
+.concierge-hero-banner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.62rem 0.9rem;
+  margin: 0 0 0.65rem 0;
+  border-radius: 16px;
+  border: 1.5px solid rgba(244, 63, 94, 0.28);
+  background: linear-gradient(135deg, #fff1f2 0%, #fdf2f8 52%, #f5f3ff 100%);
+  box-shadow: 0 4px 14px rgba(244, 63, 94, 0.11);
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.concierge-hero-banner:hover {
+  transform: translateY(-1px);
+  border-color: rgba(244, 63, 94, 0.5);
+  box-shadow: 0 6px 18px rgba(244, 63, 94, 0.18);
+}
+
+.concierge-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.concierge-hero-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #f43f5e 0%, #8b5cf6 100%);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(244, 63, 94, 0.25);
+}
+
+.concierge-hero-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.concierge-hero-copy strong {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.concierge-hero-copy span {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.concierge-hero-cta {
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #f43f5e 0%, #8b5cf6 100%);
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 0.42rem 0.85rem;
+  border-radius: 9999px;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(244, 63, 94, 0.22);
+}
+
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
 }
 
 .feed-mode-btn {
@@ -8494,6 +8582,30 @@ html.device-authenticated #app-container {
   filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.22));
 }
 
+.memory-cover-add-photo {
+  position: absolute;
+  bottom: 10px;
+  right: 12px;
+  z-index: 2;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.memory-cover-add-photo:hover {
+  background: rgba(15, 23, 42, 0.7);
+  transform: scale(1.03);
+}
+
 .memory-cover-overlay {
   position: relative;
   z-index: 2;
@@ -8889,6 +9001,83 @@ html.device-authenticated #app-container {
 .memory-modal-card textarea:focus {
   outline: none;
   border-color: var(--primary);
+}
+
+.memory-photo-upload-btn {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 14px 12px;
+  border-radius: 14px;
+  border: 1.5px dashed #fda4af;
+  background: linear-gradient(135deg, #fff5f7 0%, #fdf2f8 100%);
+  color: #be123c;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.memory-photo-upload-btn:hover,
+.memory-photo-upload-btn.is-photo-highlight {
+  border-color: #f43f5e;
+  background: #ffe4e6;
+  box-shadow: 0 4px 14px rgba(244, 63, 94, 0.18);
+}
+
+.memory-photo-hint {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.memory-photo-preview-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 8px;
+}
+
+.memory-photo-preview-img {
+  width: 100%;
+  max-height: 195px;
+  object-fit: cover;
+  border-radius: 10px;
+  display: block;
+}
+
+.memory-photo-preview-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.memory-photo-action-btn {
+  flex: 1;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 7px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.memory-photo-action-btn.danger {
+  flex: 0 0 auto;
+  color: #be123c;
+  border-color: #fecdd3;
+  background: #fff1f2;
 }
 
 @media (max-width: 768px) {

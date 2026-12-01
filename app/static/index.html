@@ -22,7 +22,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- App Styles -->
-  <link rel="stylesheet" href="css/style.css?v=7.3">
+  <link rel="stylesheet" href="css/style.css?v=7.4">
 
   <!-- Force Fresh Cache on Mobile & Safari -->
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -250,7 +250,7 @@
 
     <!-- TAB 1: DISCOVER VIEW -->
     <section id="view-discover" class="view-panel active">
-      <!-- Top-Level Mode Switcher: Special Dated Events vs. Anytime Places (Swapped, Special Default) -->
+      <!-- Top-Level Mode Switcher: Special Events vs. Anytime Events -->
       <div class="feed-mode-switcher" id="discover-mode-switcher" role="tablist">
         <button type="button" class="feed-mode-btn active" data-mode="special" onclick="discover.setFeedMode('special')">
           <span class="feed-mode-icon">🎟️</span>
@@ -258,9 +258,21 @@
         </button>
         <button type="button" class="feed-mode-btn" data-mode="anytime" onclick="discover.setFeedMode('anytime')">
           <span class="feed-mode-icon">🌟</span>
-          <span class="feed-mode-title">Anytime Places <span class="feed-mode-badge" id="discover-anytime-count"></span></span>
+          <span class="feed-mode-title">Anytime Events <span class="feed-mode-badge" id="discover-anytime-count"></span></span>
         </button>
       </div>
+
+      <!-- Featured Concierge Bar: Prominent Date Picker CTA -->
+      <button type="button" class="concierge-hero-banner" id="btn-pick-for-us-hero" onclick="discover.openConcierge()">
+        <span class="concierge-hero-left">
+          <span class="concierge-hero-icon">✨</span>
+          <span class="concierge-hero-copy">
+            <strong>Pick For Us</strong>
+            <span>Get 3 tailored date ideas in seconds</span>
+          </span>
+        </span>
+        <span class="concierge-hero-cta">Surprise Us →</span>
+      </button>
 
       <!-- Quick Filter Rail: Unified Filters Sheet + 1-Tap Instant Chips -->
       <div class="discover-unified-bar">
@@ -277,9 +289,6 @@
           </div>
           <button type="button" class="quick-context-pill" id="mood-chip-suburb" onclick="discover.openFilterModal('suburb')" title="Filter by Suburb or Area">
             📍 <span id="suburb-chip-label">South East QLD</span> ▾
-          </button>
-          <button type="button" class="btn-concierge-pill" onclick="discover.openConcierge()" title="Get 3 hand-picked date ideas">
-            ✨ Pick For Us
           </button>
         </div>
       </div>
@@ -316,9 +325,6 @@
             <span class="cat-tab-label">Markets &amp; Pop-ups</span>
           </button>
         </div>
-
-        <!-- Contextual Sub-Filter Pills (Only shown when a category tab is active) -->
-        <div id="discover-sub-intent-bar" class="sub-intent-bar hidden"></div>
       </div>
 
       <!-- Dismissible Active Filter Chips Bar (Only visible when filtered) -->
@@ -343,8 +349,11 @@
         <div id="events-empty" class="empty-state hidden">
           <span class="empty-emoji">🔍</span>
           <h3>No activities match that filter</h3>
-          <p>Try resetting your filters or switching to another category above.</p>
-          <button class="btn btn-primary" onclick="discover.resetFilters()">Reset All Filters</button>
+          <p>Try resetting your filters or let TwoDo pick something great for you.</p>
+          <div class="empty-state-actions">
+            <button type="button" class="btn btn-primary" onclick="discover.resetFilters()">Reset All Filters</button>
+            <button type="button" class="btn btn-secondary" onclick="discover.openConcierge()">✨ Pick For Us</button>
+          </div>
         </div>
       </div>
     </section>
@@ -663,6 +672,8 @@
         <input type="hidden" id="mem-rating" value="5">
         <input type="hidden" id="mem-mood" value="romantic">
         <input type="hidden" id="mem-prompt-label" value="Favourite moment">
+        <input type="hidden" id="mem-photo-data" value="">
+        <input type="hidden" id="mem-photo-removed" value="0">
 
         <div id="mem-existing-banner" class="memory-existing-banner hidden">
           <strong id="mem-existing-title">Date Memory</strong>
@@ -683,6 +694,22 @@
         <div class="form-group">
           <label for="mem-date-input">Date of Memory</label>
           <input type="date" id="mem-date-input" required>
+        </div>
+
+        <div class="form-group">
+          <label>Memory Photo (optional)</label>
+          <input type="file" id="mem-photo-file" accept="image/*" class="hidden" onchange="planner.handleMemoryPhotoSelect(event)">
+          <div id="mem-photo-preview-wrap" class="memory-photo-preview-wrap hidden">
+            <img id="mem-photo-preview-img" class="memory-photo-preview-img" src="" alt="Selected memory photo">
+            <div class="memory-photo-preview-actions">
+              <button type="button" class="memory-photo-action-btn" onclick="planner.triggerMemoryPhotoPicker()">📷 Change Photo</button>
+              <button type="button" class="memory-photo-action-btn danger" onclick="planner.clearMemoryPhoto()">Remove</button>
+            </div>
+          </div>
+          <button type="button" id="mem-photo-upload-btn" class="memory-photo-upload-btn" onclick="planner.triggerMemoryPhotoPicker()">
+            <span>📷 Add a Photo from Your Roll</span>
+            <span class="memory-photo-hint">Saved &amp; synced with your partner</span>
+          </button>
         </div>
 
         <div class="form-group">
@@ -1188,13 +1215,13 @@
 
   <!-- App Scripts -->
   <script src="js/firebase-config.js?v=5.2"></script>
-  <script src="js/firebase-service.js?v=7.3"></script>
+  <script src="js/firebase-service.js?v=7.4"></script>
   <script src="js/notifications.js?v=7.2"></script>
   <script src="js/auth-ui.js?v=6.1"></script>
   <script src="js/events_data.js?v=7.1"></script>
-  <script src="js/api.js?v=7.7"></script>
-  <script src="js/discover.js?v=7.5"></script>
-  <script src="js/planner.js?v=7.4"></script>
+  <script src="js/api.js?v=7.8"></script>
+  <script src="js/discover.js?v=7.6"></script>
+  <script src="js/planner.js?v=7.5"></script>
   <script src="js/app.js?v=7.2"></script>
 </body>
 </html>

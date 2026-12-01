@@ -1241,6 +1241,8 @@ const firebaseService = {
       memory_highlight: data.memory_highlight || '',
       memory_reflection: data.memory_reflection || '',
       memory_prompt: data.memory_prompt || '',
+      memory_photo: data.memory_photo || '',
+      memory_photo_removed: Boolean(data.memory_photo_removed),
       created_by_uid: data.created_by_uid || '',
       created_by_name: data.created_by_name || '',
       created_at: data.created_at ? (data.created_at.toDate?.()?.toISOString?.() || new Date().toISOString()) : new Date().toISOString()
@@ -1258,6 +1260,12 @@ const firebaseService = {
     if (item?.memory_highlight) fields.memory_highlight = String(item.memory_highlight);
     if (item?.memory_reflection) fields.memory_reflection = String(item.memory_reflection);
     if (item?.memory_prompt) fields.memory_prompt = String(item.memory_prompt);
+    if (item && 'memory_photo' in item && item.memory_photo != null) {
+      fields.memory_photo = String(item.memory_photo);
+    }
+    if (item && 'memory_photo_removed' in item) {
+      fields.memory_photo_removed = Boolean(item.memory_photo_removed);
+    }
     return fields;
   },
 

@@ -523,7 +523,24 @@ const api = {
       return cat === 'markets & pop-ups';
     }
 
-    // --- ANYTIME PLACES & SPOTLIGHTS (tag & category faithful) ---
+    // --- ANYTIME EVENTS (1-to-1 aligned with card category badges) ---
+    const ANYTIME_CATEGORY_MAP = {
+      anytime_food: ['food & drink'],
+      anytime_date_night: ['date night specials'],
+      anytime_sports: ['sports & active'],
+      anytime_sightseeing: ['sightseeing & nature'],
+      anytime_arts: ['arts & culture'],
+      anytime_outdoor: ['outdoor & adventure'],
+      anytime_markets: ['markets & pop-ups'],
+      anytime_music: ['music & concerts'],
+      anytime_shows: ['comedy & shows'],
+      anytime_workshops: ['workshops & classes']
+    };
+    if (ANYTIME_CATEGORY_MAP[intent]) {
+      return ANYTIME_CATEGORY_MAP[intent].includes(cat);
+    }
+
+    // --- CONCIERGE & SPOTLIGHT INTENTS ---
     if (intent === 'eat_drink') {
       const isDiningSpecial = cat === 'date night specials'
         && hasCore(['restaurant', 'dining', 'bar', 'wine', 'whisky', 'whiskey', 'cocktail', 'rooftop', 'speakeasy', 'italian', 'japanese', 'izakaya', 'thai', 'greek', 'french', 'mexican', 'nikkei', 'bistro', 'sushi', 'tapas', 'gelato', 'dessert', 'patisserie', 'cafe', 'coffee', 'lounge', 'lobster', 'pasta', 'terrace', 'saloon', 'cellar', 'fireplace', 'romantic date dining'])
@@ -1673,7 +1690,9 @@ const api = {
       memory_mood: payload.memory_mood || '',
       memory_highlight: payload.memory_highlight || '',
       memory_reflection: payload.memory_reflection || '',
-      memory_prompt: payload.memory_prompt || ''
+      memory_prompt: payload.memory_prompt || '',
+      memory_photo: payload.memory_photo || '',
+      memory_photo_removed: Boolean(payload.memory_photo_removed)
     };
 
     items = items.filter(i => i.event_id !== payload.event_id);

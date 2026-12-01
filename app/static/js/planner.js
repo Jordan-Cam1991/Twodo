@@ -1081,9 +1081,11 @@ const planner = {
     return 'romantic';
   },
 
-  /** Resolve image URL for a memory, checking linked catalog events as fallback. */
+  /** Resolve image URL for a memory, checking user-uploaded photo, explicit removal, and catalog fallback. */
   resolveMemoryImage(item) {
-    if (item?.image_url) return item.image_url;
+    if (!item || item.memory_photo_removed) return item?.memory_photo || '';
+    if (item.memory_photo) return item.memory_photo;
+    if (item.image_url) return item.image_url;
     const ev = this.findEvent(item?.event_id);
     return ev?.image_url || '';
   },
@@ -1171,7 +1173,7 @@ const planner = {
     return `${'★'.repeat(n)}${'☆'.repeat(5 - n)}`;
   },
 
-  /** Build the keepsake hero card + memory spotlight header HTML. */
+  /** Build the compact keepsake journal header card with couple stats & + Log Date action. */
   buildMemoriesSummaryHtml(sorted, stats) {
     const { selfName, partnerName } = this.resolvePeopleNames();
     const coupleHeading = partnerName
@@ -1182,22 +1184,6 @@ const planner = {
       ? `${stats.avgRating} ★`
       : (stats.topMood ? `${stats.topMood.emoji} ${this.escapeHtml(stats.topMood.label)}` : 'Tap ★');
     const thirdStatLabel = stats.avgRating ? 'Avg Rating' : 'Top Vibe';
-
-    let spotlight = sorted.find(m => String(m.id) === String(this.spotlightMemoryId));
-    if (!spotlight) {
-      spotlight = sorted.find(m => m.memory_highlight || m.memory_reflection || m.notes || Number(m.memory_rating) >= 4) || sorted[0];
-      if (spotlight) this.spotlightMemoryId = spotlight.id;
-    }
-
-    const spotIdAttr = spotlight ? this.escapeHtml(spotlight.id) : '';
-    const spotMood = spotlight ? this.getMemoryMoodMeta(spotlight.memory_mood || this.inferMoodFromItem(spotlight)) : null;
-    const spotDateDt = spotlight ? this.parseLocalDate(this.getMemorySortKey(spotlight)) : null;
-    const spotDateStr = spotDateDt
-      ? `${spotDateDt.getDate()} ${MONTHS_SHORT[spotDateDt.getMonth()]} ${spotDateDt.getFullYear()}`
-      : 'Saved Memory';
-    const spotQuote = spotlight
-      ? (spotlight.memory_highlight || spotlight.memory_reflection || spotlight.notes || 'Every shared moment is worth remembering — add your favourite quote from this date!')
-      : '';
 
     return `
       <div class="memories-hero-card">
@@ -1224,33 +1210,6 @@ const planner = {
             <span class="memories-stat-lbl">${thirdStatLabel}</span>
           </div>
         </div>
-
-        ${spotlight ? `
-          <div class="memories-spotlight-card">
-            <div class="memories-spotlight-top">
-              <span class="memories-spotlight-kicker">✨ Relive This Memory · ${this.escapeHtml(spotDateStr)}</span>
-              ${sorted.length > 1 ? `
-                <button type="button" class="memories-shuffle-btn" onclick="planner.reliveRandomMemory()" title="Show another memory">🎲 Shuffle</button>
-              ` : ''}
-            </div>
-            <div class="memories-spotlight-title-row">
-              <strong class="memories-spotlight-title">${this.escapeHtml(spotlight.title || 'Special Memory')}</strong>
-              <span class="memories-mood-badge" style="background:${spotMood.pillBg}; color:${spotMood.pillText}; border-color:${spotMood.pillBorder};">${spotMood.emoji} ${this.escapeHtml(spotMood.label)}</span>
-            </div>
-            <p class="memories-spotlight-quote">${this.escapeHtml(spotQuote)}</p>
-            <div class="memories-spotlight-actions">
-              <button type="button" class="memories-spot-btn primary" onclick="planner.openReflectionModal('${spotIdAttr}')">✍️ Reflect</button>
-              <button type="button" class="memories-spot-btn" onclick="planner.redoMemoryDate('${spotIdAttr}')">🔁 Do Again</button>
-            </div>
-          </div>
-        ` : ''}
-
-        ${stats.unreflectedCount > 0 ? `
-          <button type="button" class="memories-nudge-banner" onclick="planner.openFirstUnreflectedMemory()">
-            <span>💭 ${stats.unreflectedCount} ${stats.unreflectedCount === 1 ? 'memory still has' : 'memories still have'} a blank page — tap to jot a highlight</span>
-            <span class="memories-nudge-arrow">→</span>
-          </button>
-        ` : ''}
       </div>
     `;
   },
@@ -1301,7 +1260,8 @@ const planner = {
     const coverHtml = imgUrl
       ? `<div class="memory-card-cover" style="background-image:url('${this.escapeHtml(imgUrl)}')" onclick="planner.openEventDetail('${idAttr}')">`
       : `<div class="memory-card-cover is-gradient" style="background:${moodMeta.gradient}" onclick="planner.openEventDetail('${idAttr}')">
-           <span class="memory-cover-emblem">${moodMeta.emoji}</span>`;
+           <span class="memory-cover-emblem">${moodMeta.emoji}</span>
+           <button type="button" class="memory-cover-add-photo" onclick="event.stopPropagation(); planner.openReflectionModal('${idAttr}', true)" title="Add photo to this memory">📷 Add Photo</button>`;
 
     return `
       <article class="memory-card-item">
@@ -1414,34 +1374,8 @@ const planner = {
     this.renderPlanner();
   },
 
-  /** Rotate spotlight memory to another keepsake at random. */
-  reliveRandomMemory() {
-    const { memories } = this.getPartitionedItems();
-    if (!memories || memories.length === 0) return;
-    const pool = memories.length > 1
-      ? memories.filter(m => String(m.id) !== String(this.spotlightMemoryId))
-      : memories;
-    const pick = pool[Math.floor(Math.random() * pool.length)] || memories[0];
-    if (pick) {
-      this.spotlightMemoryId = pick.id;
-      this.renderPlanner();
-    }
-  },
-
-  /** Open reflection editor on the newest memory missing a reflection/rating. */
-  openFirstUnreflectedMemory() {
-    const { memories } = this.getPartitionedItems();
-    if (!memories || memories.length === 0) {
-      this.openLogPastMemoryModal();
-      return;
-    }
-    const { sorted } = this.prepareMemoriesData(memories);
-    const target = sorted.find(m => !m.memory_highlight && !m.memory_reflection && !m.notes && !(Number(m.memory_rating) > 0)) || sorted[0];
-    if (target) this.openReflectionModal(target.id);
-  },
-
-  /** Open Reflection Modal to capture or edit a memory's rating, mood & highlight. */
-  openReflectionModal(plannerId) {
+  /** Open Reflection Modal to capture or edit a memory's photo, rating, mood & highlight. */
+  openReflectionModal(plannerId, focusPhoto = false) {
     const item = this.items.find(i => String(i.id) === String(plannerId));
     const modal = document.getElementById('memory-reflection-modal');
     if (!item || !modal) return;
@@ -1455,7 +1389,7 @@ const planner = {
     const headingEl = document.getElementById('mem-modal-heading');
     const submitBtn = document.getElementById('mem-submit-btn');
 
-    const hasExistingNotes = Boolean(item.memory_highlight || item.memory_reflection || item.memory_rating);
+    const hasExistingNotes = Boolean(item.memory_highlight || item.memory_reflection || item.memory_rating || item.memory_photo);
     if (headingEl) headingEl.textContent = hasExistingNotes ? 'Edit Memory Reflection' : 'Capture This Memory';
     if (submitBtn) submitBtn.textContent = 'Save Reflection 💖';
     if (existingBanner) existingBanner.classList.remove('hidden');
@@ -1470,6 +1404,13 @@ const planner = {
     const dateYmd = this.getMemorySortKey(item);
     document.getElementById('mem-date-input').value = dateYmd !== '0000-00-00' ? dateYmd : this.getTodayYmd();
 
+    const photoDataInp = document.getElementById('mem-photo-data');
+    const photoRemovedInp = document.getElementById('mem-photo-removed');
+    const resolvedPhoto = this.resolveMemoryImage(item);
+    if (photoDataInp) photoDataInp.value = item.memory_photo || '';
+    if (photoRemovedInp) photoRemovedInp.value = item.memory_photo_removed ? '1' : '0';
+    this.updateMemoryPhotoPreview(resolvedPhoto);
+
     this.selectMemoryRating(Number(item.memory_rating) || 5);
     this.selectMemoryMood(item.memory_mood || this.inferMoodFromItem(item));
     this.selectMemoryPrompt(item.memory_prompt || 'Favourite moment');
@@ -1483,6 +1424,13 @@ const planner = {
     }
 
     modal.classList.remove('hidden');
+    if (focusPhoto) {
+      const targetBtn = document.getElementById('mem-photo-upload-btn');
+      if (targetBtn) {
+        targetBtn.classList.add('is-photo-highlight');
+        setTimeout(() => targetBtn.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+      }
+    }
   },
 
   /** Open Reflection Modal directly in "Log a Past Date" mode. */
@@ -1510,6 +1458,12 @@ const planner = {
     if (locInp) locInp.value = '';
     document.getElementById('mem-date-input').value = this.getTodayYmd();
 
+    const photoDataInp = document.getElementById('mem-photo-data');
+    const photoRemovedInp = document.getElementById('mem-photo-removed');
+    if (photoDataInp) photoDataInp.value = '';
+    if (photoRemovedInp) photoRemovedInp.value = '0';
+    this.updateMemoryPhotoPreview('');
+
     this.selectMemoryRating(5);
     this.selectMemoryMood('romantic');
     this.selectMemoryPrompt('Favourite moment');
@@ -1530,6 +1484,117 @@ const planner = {
   closeReflectionModal() {
     const modal = document.getElementById('memory-reflection-modal');
     if (modal) modal.classList.add('hidden');
+    const fileInp = document.getElementById('mem-photo-file');
+    if (fileInp) fileInp.value = '';
+    const uploadBtn = document.getElementById('mem-photo-upload-btn');
+    if (uploadBtn) uploadBtn.classList.remove('is-photo-highlight');
+  },
+
+  /** Trigger hidden camera-roll file selector inside Memory modal. */
+  triggerMemoryPhotoPicker() {
+    const fileInp = document.getElementById('mem-photo-file');
+    if (!fileInp) return;
+    fileInp.value = '';
+    fileInp.click();
+  },
+
+  /** Compress selected image into a Firestore/localStorage-safe JPEG data URL. */
+  compressMemoryImageFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || typeof FileReader === 'undefined') {
+        reject(new Error('Image reader unavailable'));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Failed to read selected photo'));
+      reader.onload = () => {
+        const rawUrl = String(reader.result || '');
+        if (!rawUrl.startsWith('data:image/')) {
+          reject(new Error('Please choose a valid image file'));
+          return;
+        }
+        if (typeof Image === 'undefined' || typeof document === 'undefined') {
+          resolve(rawUrl);
+          return;
+        }
+        const img = new Image();
+        img.onerror = () => {
+          if (rawUrl.length <= 400000) resolve(rawUrl);
+          else reject(new Error('Could not process that image format'));
+        };
+        img.onload = () => {
+          try {
+            const maxDim = 900;
+            const longest = Math.max(img.width || 1, img.height || 1);
+            const scale = longest > maxDim ? (maxDim / longest) : 1;
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round((img.width || 1) * scale));
+            canvas.height = Math.max(1, Math.round((img.height || 1) * scale));
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              resolve(rawUrl);
+              return;
+            }
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            let out = canvas.toDataURL('image/jpeg', 0.78);
+            if (out.length > 360000) {
+              out = canvas.toDataURL('image/jpeg', 0.6);
+            }
+            resolve(out);
+          } catch (err) {
+            resolve(rawUrl);
+          }
+        };
+        img.src = rawUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  },
+
+  /** Handle user picking an image file for a Memory keepsake. */
+  async handleMemoryPhotoSelect(event) {
+    const file = event?.target?.files?.[0];
+    if (!file) return;
+    const submitBtn = document.getElementById('mem-submit-btn');
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const dataUrl = await this.compressMemoryImageFile(file);
+      const photoDataInp = document.getElementById('mem-photo-data');
+      const photoRemovedInp = document.getElementById('mem-photo-removed');
+      if (photoDataInp) photoDataInp.value = dataUrl;
+      if (photoRemovedInp) photoRemovedInp.value = '0';
+      this.updateMemoryPhotoPreview(dataUrl);
+    } catch (err) {
+      console.error('Memory photo compression failed:', err);
+      if (typeof app !== 'undefined' && app.showToast) app.showToast(err?.message || 'Could not load that photo', 'error');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  },
+
+  /** Clear photo from the open Memory reflection form and mark explicit removal. */
+  clearMemoryPhoto() {
+    const photoDataInp = document.getElementById('mem-photo-data');
+    const photoRemovedInp = document.getElementById('mem-photo-removed');
+    const fileInp = document.getElementById('mem-photo-file');
+    if (photoDataInp) photoDataInp.value = '';
+    if (photoRemovedInp) photoRemovedInp.value = '1';
+    if (fileInp) fileInp.value = '';
+    this.updateMemoryPhotoPreview('');
+  },
+
+  /** Update Memory modal photo preview container & upload button visibility. */
+  updateMemoryPhotoPreview(src) {
+    const wrap = document.getElementById('mem-photo-preview-wrap');
+    const img = document.getElementById('mem-photo-preview-img');
+    const uploadBtn = document.getElementById('mem-photo-upload-btn');
+    const hasPhoto = Boolean(src);
+    if (img) img.src = hasPhoto ? src : '';
+    if (wrap) wrap.classList.toggle('hidden', !hasPhoto);
+    if (uploadBtn) {
+      uploadBtn.classList.toggle('hidden', hasPhoto);
+      uploadBtn.classList.remove('is-photo-highlight');
+    }
   },
 
   /** Select star rating (1..5) inside Reflection modal. */
@@ -1580,6 +1645,8 @@ const planner = {
     const promptVal = document.getElementById('mem-prompt-label')?.value || 'Favourite moment';
     const highlightVal = document.getElementById('mem-highlight-input')?.value?.trim() || '';
     const notesVal = document.getElementById('mem-notes-input')?.value?.trim() || '';
+    const photoDataVal = document.getElementById('mem-photo-data')?.value || '';
+    const photoRemoved = document.getElementById('mem-photo-removed')?.value === '1';
 
     const titleInp = document.getElementById('mem-title-input');
     const locInp = document.getElementById('mem-location-input');
@@ -1595,6 +1662,8 @@ const planner = {
     try {
       if (plannerId) {
         const existing = this.items.find(i => String(i.id) === String(plannerId)) || {};
+        const nextPhoto = photoRemoved ? '' : (photoDataVal || existing.memory_photo || '');
+        const nextRemoved = photoRemoved && !photoDataVal;
         const changes = {
           status: 'completed',
           scheduled_date: dateVal,
@@ -1603,7 +1672,9 @@ const planner = {
           memory_mood: moodVal,
           memory_prompt: promptVal,
           memory_highlight: highlightVal,
-          memory_reflection: notesVal
+          memory_reflection: notesVal,
+          memory_photo: nextPhoto,
+          memory_photo_removed: nextRemoved
         };
         await api.updatePlanner(plannerId, changes);
         if (typeof firebaseService !== 'undefined' && firebaseService.updatePlannerItem) {
@@ -1634,6 +1705,8 @@ const planner = {
           memory_prompt: promptVal,
           memory_highlight: highlightVal,
           memory_reflection: notesVal,
+          memory_photo: photoDataVal || '',
+          memory_photo_removed: false,
           completed_at: new Date().toISOString(),
           is_personal: true,
           created_by_uid: myUid,
@@ -1720,7 +1793,7 @@ const planner = {
     const moodMeta = isCompleted ? this.getMemoryMoodMeta(item.memory_mood || this.inferMoodFromItem(item)) : null;
     const ratingStars = isCompleted && Number(item.memory_rating) > 0 ? this.formatMemoryStars(item.memory_rating) : '';
     const reflectionText = item.memory_reflection || item.notes || '';
-    const detailImg = item.image_url || this.resolveMemoryImage(item);
+    const detailImg = this.resolveMemoryImage(item);
 
     const editCall = isCompleted
       ? `planner.closeEventDetail(); planner.openReflectionModal('${safeId}')`

@@ -5,7 +5,7 @@
  */
 const discover = {
   // Active Filter State (empty array means "All")
-  activeFeedMode: 'special', // 'special' (dated ticketed events/concerts/sports/shows - default) | 'anytime' (always-on places)
+  activeFeedMode: 'special', // 'special' (dated ticketed events/concerts/sports/shows - default) | 'anytime' (always-on events)
   selectedCategories: [],
   selectedSuburbs: [],
   selectedVibes: [],
@@ -33,11 +33,17 @@ const discover = {
 
   modeCategoryTabs: {
     anytime: [
-      { intent: 'all', icon: '✨', label: 'All Places' },
-      { intent: 'eat_drink', icon: '🍽️', label: 'Eat & Drink' },
-      { intent: 'activity', icon: '🎯', label: 'Activities' },
-      { intent: 'outdoors', icon: '🌿', label: 'Outdoors' },
-      { intent: 'low_key', icon: '🌙', label: 'Low-Key' }
+      { intent: 'all', icon: '✨', label: 'All Events' },
+      { intent: 'anytime_food', icon: '🍽️', label: 'Food & Drink' },
+      { intent: 'anytime_date_night', icon: '🕯️', label: 'Date Night Specials' },
+      { intent: 'anytime_sports', icon: '🏟️', label: 'Sports & Active' },
+      { intent: 'anytime_sightseeing', icon: '🌿', label: 'Sightseeing & Nature' },
+      { intent: 'anytime_arts', icon: '🎨', label: 'Arts & Culture' },
+      { intent: 'anytime_outdoor', icon: '🥾', label: 'Outdoor & Adventure' },
+      { intent: 'anytime_markets', icon: '🎪', label: 'Markets & Pop-ups' },
+      { intent: 'anytime_music', icon: '🎵', label: 'Music & Concerts' },
+      { intent: 'anytime_shows', icon: '🎭', label: 'Comedy & Shows' },
+      { intent: 'anytime_workshops', icon: '🏺', label: 'Workshops & Classes' }
     ],
     special: [
       { intent: 'all', icon: '✨', label: 'All Events' },
@@ -51,7 +57,17 @@ const discover = {
   },
 
   intentDefinitions: {
-    all: { label: '✨ All Ideas', subs: [] },
+    all: { label: '✨ All Events', subs: [] },
+    anytime_food: { label: '🍽️ Food & Drink', subs: [] },
+    anytime_date_night: { label: '🕯️ Date Night Specials', subs: [] },
+    anytime_sports: { label: '🏟️ Sports & Active', subs: [] },
+    anytime_sightseeing: { label: '🌿 Sightseeing & Nature', subs: [] },
+    anytime_arts: { label: '🎨 Arts & Culture', subs: [] },
+    anytime_outdoor: { label: '🥾 Outdoor & Adventure', subs: [] },
+    anytime_markets: { label: '🎪 Markets & Pop-ups', subs: [] },
+    anytime_music: { label: '🎵 Music & Concerts', subs: [] },
+    anytime_shows: { label: '🎭 Comedy & Shows', subs: [] },
+    anytime_workshops: { label: '🏺 Workshops & Classes', subs: [] },
     eat_drink: {
       label: '🍽️ Eat & Drink',
       subs: [
@@ -190,12 +206,12 @@ const discover = {
     const mode = this.activeFeedMode || 'anytime';
     const effectiveTab = this.activeIntent;
 
-    // 1. Sync Mode Switcher buttons (Anytime Places vs Special Events)
+    // 1. Sync Mode Switcher buttons (Anytime Events vs Special Events)
     document.querySelectorAll('#discover-mode-switcher .feed-mode-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.mode === mode);
     });
 
-    // 2. Show 📅 Date pill ONLY in Special Events mode (hides it in Anytime Places!)
+    // 2. Show 📅 Date pill ONLY in Special Events mode (hides it in Anytime Events)
     const dateBtn = document.getElementById('mood-chip-date');
     if (dateBtn) {
       dateBtn.classList.toggle('hidden', mode !== 'special');
@@ -242,7 +258,7 @@ const discover = {
     // 3. Update search placeholder to match active mode
     const placeholder = mode === 'special'
       ? 'Search concerts, live sports, comedy, shows...'
-      : 'Search restaurants, bars, activities, walks...';
+      : 'Search restaurants, date nights, shows, activities...';
     const inp = document.getElementById('discover-search-input');
     if (inp) inp.placeholder = placeholder;
 
@@ -284,59 +300,11 @@ const discover = {
   },
 
   renderSubIntentBars() {
-    const def = this.intentDefinitions[this.activeIntent];
+    // Sub-filter strip intentionally removed to keep Discover navigation clean (matches card tags directly).
     const bar = document.getElementById('discover-sub-intent-bar');
-    if (!def || !def.subs || def.subs.length === 0 || this.activeIntent === 'all') {
-      if (bar) {
-        bar.classList.add('hidden');
-        bar.innerHTML = '';
-      }
-      return;
-    }
-
-    // Compute live count per sub-intent using the exact same active filters
-    const mode = this.activeFeedMode || 'anytime';
-    const baseFilter = this.getFilterParams();
-    const modePool = this.getMatchingEvents({
-      feed_mode: mode,
-      intent: this.activeIntent,
-      sub_intent: 'all',
-      date_range: mode === 'special' ? baseFilter.date_range : 'all',
-      custom_start: mode === 'special' ? baseFilter.custom_start : null,
-      custom_end: mode === 'special' ? baseFilter.custom_end : null,
-      selected_dates: mode === 'special' ? baseFilter.selected_dates : null
-    });
-
-    const countedSubs = def.subs.map(sub => {
-      const count = (sub.id === 'all')
-        ? modePool.length
-        : modePool.filter(ev => api.matchEventIntent(ev, this.activeIntent, sub.id)).length;
-      return { ...sub, count };
-    });
-
-    // Omit dead-end 0-count sub-pills unless currently selected
-    const visibleSubs = countedSubs.filter(sub => sub.id === 'all' || sub.count > 0 || sub.id === this.activeSubIntent);
-    if (visibleSubs.length <= 1) {
-      if (bar) {
-        bar.classList.add('hidden');
-        bar.innerHTML = '';
-      }
-      return;
-    }
-
-    const html = visibleSubs.map(sub => {
-      const isActive = this.activeSubIntent === sub.id;
-      return `
-        <button type="button" class="sub-intent-pill ${isActive ? 'active' : ''}" onclick="discover.setSubIntent('${sub.id}')">
-          <span>${sub.label}</span>
-          <span class="sub-intent-count">${sub.count}</span>
-        </button>
-      `;
-    }).join('');
-
     if (bar) {
-      bar.innerHTML = `<div class="sub-intent-scroll">${html}</div>`;
-      bar.classList.remove('hidden');
+      bar.classList.add('hidden');
+      bar.innerHTML = '';
     }
   },
 
@@ -967,7 +935,7 @@ const discover = {
 
     if (countText) {
       const isSpecial = (this.activeFeedMode === 'special');
-      const itemNoun = isSpecial ? 'special events' : 'anytime places';
+      const itemNoun = isSpecial ? 'special events' : 'anytime events';
       const dateLabel = isSpecial ? ` · 📅 ${this.getDateChipLabel()}` : '';
       const filterDetails = [];
       if (this.activeIntent && this.activeIntent !== 'all') {
@@ -2130,7 +2098,7 @@ const discover = {
       const isSpecial = (this.currentModalType === 'date' || this.activeFeedMode === 'special');
       const noun = isSpecial
         ? (matchCount === 1 ? 'Special Event' : 'Special Events')
-        : (matchCount === 1 ? 'Place' : 'Places');
+        : (matchCount === 1 ? 'Event' : 'Events');
       if (matchCount !== null) {
         applyBtn.textContent = matchCount === 0 ? 'Show 0 Matches (Broaden Filters)' : `Show ${matchCount} ${noun} ✨`;
         applyBtn.classList.toggle('is-zero', matchCount === 0);
