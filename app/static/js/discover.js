@@ -262,8 +262,28 @@ const discover = {
     const inp = document.getElementById('discover-search-input');
     if (inp) inp.placeholder = placeholder;
 
-    // 4. Render mode-specific Category Tabs in Discover
-    const tabs = this.modeCategoryTabs[mode] || this.modeCategoryTabs.anytime;
+    // 4. Render mode-specific Category Tabs in Discover (only tabs with active matches in that mode)
+    const rawTabs = this.modeCategoryTabs[mode] || this.modeCategoryTabs.anytime;
+    const modePool = this.getMatchingEvents({
+      feed_mode: mode,
+      intent: 'all',
+      sub_intent: 'all',
+      date_range: 'all',
+      custom_start: null,
+      custom_end: null,
+      selected_dates: null,
+      filter: 'all',
+      suburb: 'All',
+      category: 'All',
+      vibe: 'All',
+      price_tier: 'any',
+      search: ''
+    });
+    const tabs = rawTabs.filter(t => {
+      if (t.intent === 'all' || t.intent === effectiveTab) return true;
+      if (modePool.length === 0 || typeof api === 'undefined' || !api.matchEventIntent) return true;
+      return modePool.some(ev => api.matchEventIntent(ev, t.intent, 'all'));
+    });
     const discoverStrip = document.getElementById('discover-intent-tiles');
     if (discoverStrip) {
       discoverStrip.innerHTML = tabs.map(t => `

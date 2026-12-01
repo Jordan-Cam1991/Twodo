@@ -994,7 +994,7 @@ CURATED_STAY_IN_AND_REGIONAL_GEMS = [
         "title": "Stay-In Date: Two-Player Co-Op Board Game & Dessert Fondue",
         "description": "Pick up a great 2-player game (like Sky Team, Patchwork, Codenames Duet, or 7 Wonders Duel) from Vault Games in the CBD, melt a pot of dark chocolate with strawberries at home, and play best-of-three.",
         "insider_tip": "Vault Games on Queen St Mall has a dedicated 2-player section and staff who will recommend the exact right vibe for you both.",
-        "category": "Workshops & Classes",
+        "category": "Date Night Specials",
         "location": "At Home · Stay-In Date (via Vault Games CBD)",
         "time_str": "Any evening · Rainy or Hot Night",
         "start_date": None,
@@ -1092,23 +1092,6 @@ CURATED_STAY_IN_AND_REGIONAL_GEMS = [
         "tags": ["Romantic", "Food & Drink", "Outdoor"]
     },
     {
-        "id": "seq-miami-marketta-gold-coast",
-        "title": "Miami Marketta: Laneway Street Food & Live Gin Hall",
-        "description": "The Gold Coast's original creative night hub: fairy-lit laneways filled with 25+ global street food vendors, boutique dessert bars, live indie acoustic acts, and a dedicated craft gin parlour.",
-        "insider_tip": "Wednesday night is Street Food Tapas night — great for trying dishes from multiple vendors without the Friday weekend rush.",
-        "category": "Markets & Pop-ups",
-        "location": "23 Hillcrest Parade, Miami, Gold Coast",
-        "time_str": "Wed, Fri & Sat · 5:00 PM – 10:00 PM",
-        "start_date": None,
-        "end_date": None,
-        "ongoing": True,
-        "price": "Free Entry",
-        "source": "Miami Marketta",
-        "source_url": "https://www.miamimarketta.com",
-        "image_url": "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=900&q=80",
-        "tags": ["Markets", "Live Music", "Food & Drink", "Budget"]
-    },
-    {
         "id": "seq-noosa-river-sunset-cruise",
         "title": "Noosa River Sunset Cruise & Hastings Street Seaside Dining",
         "description": "Drift along the calm waters of the Noosa River and through the pristine Noosa Sound as the sun drops behind the hinterland, followed by dinner and gelato along world-famous Hastings Street.",
@@ -1124,23 +1107,6 @@ CURATED_STAY_IN_AND_REGIONAL_GEMS = [
         "source_url": "https://www.visitnoosa.com.au",
         "image_url": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80",
         "tags": ["Outdoors", "Romantic", "Date Night"]
-    },
-    {
-        "id": "seq-eumundi-artisan-markets",
-        "title": "The Original Eumundi Markets: Hinterland Artisan Craft Trail",
-        "description": "Australia's premier artisan craft market set under towering heritage fig trees. Browse 500+ stalls of handcrafted timber, local blown glass, natural skincare, and gourmet hinterland delicacies.",
-        "insider_tip": "Pair a Saturday morning market crawl with a scenic drive up to Kondalilla Falls and a cheese tasting in Maleny.",
-        "category": "Markets & Pop-ups",
-        "location": "80 Memorial Drive, Eumundi, Sunshine Coast",
-        "time_str": "Wednesdays (8am–2pm) & Saturdays (7am–2pm)",
-        "start_date": None,
-        "end_date": None,
-        "ongoing": True,
-        "price": "Free Entry",
-        "source": "Eumundi Markets",
-        "source_url": "https://eumundimarkets.com.au",
-        "image_url": "https://images.unsplash.com/photo-1533900298318-6b8da08a523e?auto=format&fit=crop&w=900&q=80",
-        "tags": ["Markets", "Outdoors", "Budget"]
     },
     {
         "id": "seq-mooloolaba-wharf",
@@ -1307,7 +1273,7 @@ def canonical_venue_key(ev: dict) -> str:
         ("citycat", "citycat_sunset_cruise"),
         ("sunset 'mystery stop' citycat", "citycat_sunset_cruise"),
     ]
-    if (ev.get("category") == "Sports & Active" and not ev.get("ongoing")) or any(pat in tl for pat in TRUE_DATED_TITLE_PATTERNS) or str(ev.get("id", "")).startswith("special-") or str(ev.get("id", "")).startswith("movie-") or str(ev.get("id", "")).startswith("fb-") or str(ev.get("id", "")).startswith("live-"):
+    if (ev.get("category") == "Sports & Active" and not ev.get("ongoing")) or any(pat in tl for pat in TRUE_DATED_TITLE_PATTERNS) or str(ev.get("id", "")).startswith("special-") or str(ev.get("id", "")).startswith("movie-") or str(ev.get("id", "")).startswith("fb-") or str(ev.get("id", "")).startswith("live-") or str(ev.get("id", "")).startswith("rec-"):
         sd = (ev.get("start_date") or "")[:10]
         base_tl = re.sub(r"\s+(?:live\s+)?(?:at|@)\s+[^:|\-]+$", "", tl).strip()
         base_tl = re.sub(r"[^a-z0-9]+", "", base_tl)
@@ -1464,6 +1430,7 @@ def normalize_event_dates(ev: dict, today_ymd: str) -> dict | None:
         or ev_id_str.startswith("special-")
         or ev_id_str.startswith("movie-")
         or ev_id_str.startswith("fb-")
+        or ev_id_str.startswith("rec-")
         or (ev_id_str.startswith("live-council-") and bool(ev.get("start_date")))
         or "in cinemas" in tl
         or (not ev.get("ongoing") and bool(ev.get("start_date")))
@@ -2040,6 +2007,507 @@ BROKEN_IMAGE_REPLACEMENTS = {
     "photo-1528198642977-832168953180": "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&w=900&q=80",
 }
 
+# Recurring specific-day markets, weekly classes & sessions expanded onto actual calendar dates (Special Events)
+RECURRING_DAY_SPECIFIC_SPECS = [
+    {
+        "slug": "milton-market",
+        "title": "Milton Sunday Artisan & Gourmet Food Market",
+        "category": "Markets & Pop-ups",
+        "location": "Milton Green, Milton, Brisbane",
+        "source": "Milton Markets",
+        "source_url": "https://miltonmarkets.com.au",
+        "image_url": "https://images.unsplash.com/photo-1533900298318-6b8da08a523e?auto=format&fit=crop&w=800&q=80",
+        "price": "Free Entry / $2 parking",
+        "description": "Sun-drenched Sunday morning market under the fig trees with 140+ stalls of artisan pastries, gourmet street food, farm-fresh produce, and live acoustic tunes.",
+        "insider_tip": "Arrive before 9am for warm pastries and easy street parking around Cribb St.",
+        "tags": ["Markets", "Sunday", "Outdoors", "Budget", "Brunch"],
+        "slots": {6: ("06:00", "12:00")},
+    },
+    {
+        "slug": "jan-powers-powerhouse",
+        "title": "Jan Powers Farmers Market at Brisbane Powerhouse",
+        "category": "Markets & Pop-ups",
+        "location": "Brisbane Powerhouse, New Farm",
+        "source": "Jan Powers Farmers Markets",
+        "source_url": "https://janpowersfarmersmarkets.com.au",
+        "image_url": "https://images.unsplash.com/photo-1488459716781-31db52582fe9?auto=format&fit=crop&w=800&q=80",
+        "price": "Free Entry (Treats $5 - $20)",
+        "description": "Saturday morning riverside institution on the Brisbane Powerhouse lawns: local growers, German sausages, flowers, cold-pressed juices, and riverfront coffee.",
+        "insider_tip": "Grab fresh blooms & coffee then stroll straight along the New Farm Riverwalk.",
+        "tags": ["Markets", "Saturday", "Outdoors", "Budget"],
+        "slots": {5: ("06:00", "12:00")},
+    },
+    {
+        "slug": "davies-park-market",
+        "title": "Davies Park Green Market under the Moreton Bay Figs",
+        "category": "Markets & Pop-ups",
+        "location": "Davies Park, West End, Brisbane",
+        "source": "Davies Park Market",
+        "source_url": "https://westendmarkets.com.au",
+        "image_url": "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80",
+        "price": "Free Entry",
+        "description": "West End's lush Saturday riverside market under giant Moreton Bay figs: vintage clothing, live indie music, international street food, and fresh Queensland produce.",
+        "insider_tip": "Bring cash/keep-cup and browse the vintage fashion racks along the riverbank.",
+        "tags": ["Markets", "Saturday", "Outdoors", "Budget"],
+        "slots": {5: ("06:00", "14:00")},
+    },
+    {
+        "slug": "reddacliff-wednesday-market",
+        "title": "Brisbane City Mid-Week Farmers Feast at Reddacliff Place",
+        "category": "Markets & Pop-ups",
+        "location": "Reddacliff Place, Brisbane CBD",
+        "source": "Brisbane City Markets",
+        "source_url": "https://brisbanecitymarkets.com.au",
+        "image_url": "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80",
+        "price": "Free Entry",
+        "description": "Bustling mid-week CBD food and artisan market at the top of Queen Street Mall with fresh local produce, global lunch stalls, and sweet treats.",
+        "insider_tip": "Ideal Wednesday mid-week date lunch spot by the river library square.",
+        "tags": ["Markets", "Budget", "Food & Drink"],
+        "slots": {2: ("08:00", "18:00")},
+        "skip_tokens": ("reddacliff",),
+    },
+    {
+        "slug": "northey-street-market",
+        "title": "Northey Street City Farm: Sunday Organic Permaculture Market",
+        "category": "Markets & Pop-ups",
+        "location": "Northey Street City Farm, Windsor, Inner North",
+        "source": "Northey Street City Farm",
+        "source_url": "https://www.nscf.org.au",
+        "image_url": "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?auto=format&fit=crop&w=900&q=80",
+        "price": "Free Entry",
+        "description": "Brisbane's iconic Sunday organic farmers market tucked beside Breakfast Creek: heirloom produce,chai stalls, nursery seedlings, and relaxed community vibes.",
+        "insider_tip": "Arrive by 8:30am for the freshest organic fruit & chai under the permaculture gardens.",
+        "tags": ["Markets", "Outdoors", "Budget"],
+        "slots": {6: ("06:00", "11:00")},
+        "skip_tokens": ("northey street",),
+    },
+    {
+        "slug": "redcliffe-sunday-market",
+        "title": "Redcliffe Jetty Sunday Markets & Fresh Trawler Prawns",
+        "category": "Markets & Pop-ups",
+        "location": "Redcliffe Parade, Redcliffe, Bayside & Peninsula",
+        "source": "Redcliffe Markets",
+        "source_url": "https://redcliffemarkets.com.au",
+        "image_url": "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=900&q=80",
+        "price": "Free Entry",
+        "description": "Breezy oceanfront Sunday market stretching along Moreton Bay: local makers, international street food, live buskers, and jetty strolls.",
+        "insider_tip": "Pair the morning market stroll with fresh prawns overlooking Moreton Island.",
+        "tags": ["Markets", "Outdoors", "Budget"],
+        "slots": {6: ("08:00", "14:00")},
+    },
+    {
+        "slug": "suitcase-rummage-cbd",
+        "title": "Suitcase Rummage: Treasure Hunting at Brisbane Square",
+        "category": "Markets & Pop-ups",
+        "location": "Brisbane Square, Brisbane CBD",
+        "source": "Suitcase Rummage",
+        "source_url": "https://suitcaserummage.com.au",
+        "image_url": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
+        "price": "Free Entry",
+        "description": "Brisbane's beloved 1st & 3rd Sunday mini-market filled with vintage clothes, records, zines, handmade jewellery, and thrift treasures out of suitcases.",
+        "insider_tip": "Runs every 1st and 3rd Sunday of the month — bring cash for bargains.",
+        "tags": ["Markets", "Budget", "Arts & Culture"],
+        "slots": {6: ("12:00", "17:00")},
+        "nth_sundays": (1, 3),
+    },
+    {
+        "slug": "south-bank-collective-markets",
+        "title": "South Bank Riverside Green: Collective Artisan Markets",
+        "category": "Markets & Pop-ups",
+        "location": "Stanley St Plaza, South Bank, Brisbane",
+        "source": "Collective Markets",
+        "source_url": "https://collectivemarkets.com.au",
+        "image_url": "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80",
+        "price": "Free Entry",
+        "description": "Evening and weekend open-air market along South Bank's Stanley Street Plaza featuring indie fashion, ceramics, original artwork, and live buskers.",
+        "insider_tip": "Stroll the glowing Friday evening stalls after dinner on Grey Street or Fish Lane.",
+        "tags": ["Markets", "Outdoors", "Budget", "Late Night"],
+        "slots": {4: ("17:00", "21:00"), 5: ("10:00", "21:00"), 6: ("09:00", "16:00")},
+    },
+    {
+        "slug": "miami-marketta-gold-coast",
+        "title": "Miami Marketta: Laneway Street Food & Live Gin Hall",
+        "category": "Markets & Pop-ups",
+        "location": "23 Hillcrest Parade, Miami, Gold Coast",
+        "source": "Miami Marketta",
+        "source_url": "https://www.miamimarketta.com",
+        "image_url": "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=900&q=80",
+        "price": "Free Entry",
+        "description": "The Gold Coast's original creative night market: fairy-lit laneways with 25+ global street food vendors, dessert bars, live acoustic acts, and craft gin parlour.",
+        "insider_tip": "Wednesday night is Street Food Tapas night — great for sampling dishes without weekend crowds.",
+        "tags": ["Markets", "Live Music", "Late Night", "Budget"],
+        "slots": {2: ("17:00", "22:00"), 4: ("17:00", "22:00"), 5: ("17:00", "22:00")},
+    },
+    {
+        "slug": "eumundi-artisan-markets",
+        "title": "The Original Eumundi Markets: Hinterland Artisan Craft Trail",
+        "category": "Markets & Pop-ups",
+        "location": "80 Memorial Drive, Eumundi, Sunshine Coast",
+        "source": "Eumundi Markets",
+        "source_url": "https://eumundimarkets.com.au",
+        "image_url": "https://images.unsplash.com/photo-1533900298318-6b8da08a523e?auto=format&fit=crop&w=900&q=80",
+        "price": "Free Entry",
+        "description": "Australia's premier artisan craft market under towering heritage fig trees with 500+ stalls of handcrafted timber, ceramics, local produce, and street food.",
+        "insider_tip": "Pair a Wednesday or Saturday morning crawl with a hinterland drive through Montville & Maleny.",
+        "tags": ["Markets", "Outdoors", "Budget"],
+        "slots": {2: ("08:00", "14:00"), 5: ("07:00", "14:00")},
+    },
+    {
+        "slug": "eat-street-northshore",
+        "title": "Eat Street Northshore: Night Food & Lantern Feast",
+        "category": "Markets & Pop-ups",
+        "location": "221D MacArthur Ave, Hamilton, Brisbane",
+        "source": "Eat Street Northshore",
+        "source_url": "https://eatstreetnorthshore.com.au",
+        "image_url": "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80",
+        "price": "$6 entry + food",
+        "description": "Upcycled shipping containers bursting with fairy lights, 70+ international street food vendors, rooftop cocktail bars, and live bands beside the river.",
+        "insider_tip": "Open Fri–Sun only — catch the CityCat to Northshore Hamilton Wharf to skip traffic.",
+        "tags": ["Markets", "Budget", "Late Night", "Food & Drink"],
+        "slots": {4: ("16:00", "22:00"), 5: ("16:00", "22:00"), 6: ("16:00", "21:00")},
+        "skip_tokens": ("eat street",),
+    },
+    {
+        "slug": "powerhouse-knockoff-comedy",
+        "title": "Brisbane Powerhouse: Free Sunday Knockoff Stand-up Comedy",
+        "category": "Comedy & Shows",
+        "location": "Brisbane Powerhouse, New Farm",
+        "source": "Brisbane Powerhouse",
+        "source_url": "https://brisbanepowerhouse.org",
+        "image_url": "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=800&q=80",
+        "price": "Free Entry",
+        "description": "Free Sunday evening stand-up showcase on the Turbine Platform featuring Australia's sharpest comedians testing new material by the river.",
+        "insider_tip": "Grab spritzes from Mary Mae's on the terrace by 5:15pm before Turbine seating fills up.",
+        "tags": ["Comedy", "Free", "Budget", "Indoor"],
+        "slots": {6: ("18:00", "19:00")},
+        "skip_tokens": ("knockoff",),
+    },
+    {
+        "slug": "brisbane-jazz-club",
+        "title": "Brisbane Jazz Club: Riverside Live Jazz & Martinis",
+        "category": "Music & Concerts",
+        "location": "Brisbane Jazz Club, Kangaroo Point",
+        "source": "Brisbane Jazz Club",
+        "source_url": "https://brisbanejazzclub.com.au",
+        "image_url": "https://images.unsplash.com/photo-1511192336575-5a79af67a629?auto=format&fit=crop&w=800&q=80",
+        "price": "$25 - $40",
+        "description": "Intimate candlelit timber hall right on the Brisbane River hosting world-class big band, bebop, swing, and vocal jazz sessions Thu–Sun.",
+        "insider_tip": "Book riverside table seating online ahead of time and ride the cross-river ferry to Holman St.",
+        "tags": ["Live Music", "Romantic", "Indoor", "Late Night"],
+        "slots": {3: ("19:30", "22:00"), 4: ("19:30", "22:00"), 5: ("19:30", "22:00"), 6: ("18:30", "21:00")},
+    },
+    {
+        "slug": "new-farm-parkrun",
+        "title": "New Farm parkrun (Saturday 5km Riverfront)",
+        "category": "Sports & Active",
+        "location": "New Farm Park, New Farm, Brisbane",
+        "source": "parkrun Australia",
+        "source_url": "https://www.parkrun.com.au/newfarm/",
+        "image_url": "https://images.unsplash.com/photo-1452626038306-9aae5e071dd3?auto=format&fit=crop&w=800&q=80",
+        "price": "Free",
+        "description": "Every Saturday at 7am: free timed 5km walk or run along the leafy New Farm riverfront path — finish with coffee along the riverwalk.",
+        "insider_tip": "First-timers briefing is at 6:45am near the Powerhouse lawn.",
+        "tags": ["Active", "Outdoors", "Free", "Budget"],
+        "slots": {5: ("07:00", "08:00")},
+        "skip_tokens": ("new farm parkrun",),
+    },
+    {
+        "slug": "south-bank-parkrun",
+        "title": "South Bank parkrun (Saturday 5km Riverfront)",
+        "category": "Sports & Active",
+        "location": "South Bank Parklands, South Bank, Brisbane",
+        "source": "parkrun Australia",
+        "source_url": "https://www.parkrun.com.au/southbank/",
+        "image_url": "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=900&q=80",
+        "price": "Free",
+        "description": "Every Saturday at 7am: scenic free 5km riverside loop starting near South Bank Parklands across Brisbane's bridges.",
+        "insider_tip": "Reward yourselves with pastries and flat whites along Little Stanley Street afterward.",
+        "tags": ["Active", "Outdoors", "Free", "Budget"],
+        "slots": {5: ("07:00", "08:00")},
+        "skip_tokens": ("south bank parkrun",),
+    },
+    {
+        "slug": "sandstorm-friday-volleyball",
+        "title": "Sandstorm Beach Volleyball: Friday Night Social Play",
+        "category": "Sports & Active",
+        "location": "Griffith / Brisbane Beach Courts",
+        "source": "Sandstorm Beach Volleyball",
+        "source_url": "https://sandstorm.com.au",
+        "image_url": "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?auto=format&fit=crop&w=900&q=80",
+        "price": "$15pp",
+        "description": "High-energy Friday evening floodlit beach volleyball social sessions — join a casual pair or mixed fours match under the lights.",
+        "insider_tip": "Turn up around 5:00pm on Fridays for relaxed social rotations.",
+        "tags": ["Active", "Outdoors", "Budget"],
+        "slots": {4: ("17:00", "20:00")},
+    },
+    {
+        "slug": "move-well-sunset-yoga",
+        "title": "Move Well Brisbane: Twilight Sunset Yoga on the Lawn",
+        "category": "Outdoor & Adventure",
+        "location": "New Farm Park, New Farm, Brisbane",
+        "source": "Brisbane City Council",
+        "source_url": "https://www.brisbane.qld.gov.au/things-to-see-and-do/council-venues-and-precincts/parks/move-well-brisbane",
+        "image_url": "https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=800&q=80",
+        "price": "Free",
+        "description": "Unwind together after work on Thursdays with a relaxing free outdoor twilight yoga flow surrounded by jacarandas and river breezes.",
+        "insider_tip": "Bring your own mat & water bottle and picnic under the parklights afterward.",
+        "tags": ["Outdoors", "Free", "Budget", "Active"],
+        "slots": {3: ("17:30", "18:30")},
+    },
+    {
+        "slug": "brisbane-distillery-gin-school",
+        "title": "Brisbane Distillery: Master Gin School & Custom Blending",
+        "category": "Food & Drink",
+        "location": "West End, Brisbane",
+        "source": "Brisbane Distillery Co",
+        "source_url": "https://www.bstill.com.au",
+        "image_url": "https://images.unsplash.com/photo-1527061011665-3652c757a4d4?auto=format&fit=crop&w=800&q=80",
+        "price": "$120 per person",
+        "description": "Distil your very own bespoke bottle of Brisbane botanical gin side-by-side over G&Ts and nibbles in West End.",
+        "insider_tip": "Book the Saturday afternoon 2pm gin school session together.",
+        "tags": ["Food & Drink", "Indoor", "Romantic"],
+        "slots": {5: ("14:00", "16:30")},
+    },
+    {
+        "slug": "cork-and-chroma-paint-sip",
+        "title": "Cork & Chroma: Couples Canvas Paint & Sip",
+        "category": "Arts & Culture",
+        "location": "Montague Rd, South Brisbane / South Bank",
+        "source": "Cork & Chroma",
+        "source_url": "https://www.corkandchroma.com.au",
+        "image_url": "https://images.unsplash.com/photo-1460661419201-fd4cecdf8a8b?auto=format&fit=crop&w=800&q=80",
+        "price": "$65 per person",
+        "description": "Step-by-step evening acrylic painting with music, fairy lights, and your favourite BYO wine & cheese platter.",
+        "insider_tip": "BYO cheese board and bubbly from South Bank before evening studio doors open.",
+        "tags": ["Creative", "Indoor", "Late Night", "Romantic"],
+        "slots": {4: ("19:00", "21:30"), 5: ("19:00", "21:30")},
+    },
+    {
+        "slug": "kp-cliffs-twilight-climb",
+        "title": "Twilight Rock Climbing & Abseiling on Kangaroo Point Cliffs",
+        "category": "Outdoor & Adventure",
+        "location": "Riverlife, Kangaroo Point Cliffs, Brisbane",
+        "source": "Riverlife Brisbane",
+        "source_url": "https://riverlife.com.au",
+        "image_url": "https://images.unsplash.com/photo-1522163182402-834f871fd851?auto=format&fit=crop&w=800&q=80",
+        "price": "$65 per person",
+        "description": "Scale floodlit heritage cliffs overlooking the CBD skyline with experienced instructors as sunset fades into city lights.",
+        "insider_tip": "Saturday twilight sessions give unbeatable golden-hour bridge photos.",
+        "tags": ["Adventure", "Outdoors", "Active"],
+        "slots": {5: ("16:30", "18:30")},
+    },
+    {
+        "slug": "cycling-river-loop-ride",
+        "title": "Cycling Brisbane: Sunset River Loop Ride",
+        "category": "Outdoor & Adventure",
+        "location": "South Bank & Brisbane Riverwalk",
+        "source": "Cycling Brisbane",
+        "source_url": "https://www.cyclingbrisbane.com.au",
+        "image_url": "https://images.unsplash.com/photo-1485965120184-e220f721d03e?auto=format&fit=crop&w=800&q=80",
+        "price": "Free / BYO bike",
+        "description": "Ride the classic Saturday twilight river loop linking South Bank, Kangaroo Point Cliffs, Howard Smith Wharves, and New Farm.",
+        "insider_tip": "Stop halfway at Howard Smith Wharves for sunset drinks overlooking Story Bridge.",
+        "tags": ["Outdoors", "Active", "Free", "Budget"],
+        "slots": {5: ("16:30", "18:00")},
+    },
+    {
+        "slug": "sciencentre-afterdark",
+        "title": "Queensland Museum & Sciencentre: Friday Late Night",
+        "category": "Arts & Culture",
+        "location": "Queensland Museum, South Bank, Brisbane",
+        "source": "Queensland Museum",
+        "source_url": "https://www.museum.qld.gov.au",
+        "image_url": "https://images.unsplash.com/photo-1566127444979-b3d2b654e3d7?auto=format&fit=crop&w=800&q=80",
+        "price": "$25 per person",
+        "description": "Adult-friendly Friday evening exploration of SparkLab's interactive light, sound, and science zones after dark.",
+        "insider_tip": "Pairs seamlessly with dinner along Fish Lane right behind the museum.",
+        "tags": ["Indoor", "Late Night", "Arts & Culture"],
+        "slots": {4: ("18:00", "21:30")},
+    },
+    {
+        "slug": "planetarium-skydome",
+        "title": "Sir Thomas Brisbane Planetarium: Evening Cosmic Skydome Show",
+        "category": "Arts & Culture",
+        "location": "Brisbane Botanic Gardens, Mt Coot-tha",
+        "source": "Brisbane City Council",
+        "source_url": "https://www.brisbane.qld.gov.au/things-to-see-and-do/council-venues-and-precincts/sir-thomas-brisbane-planetarium",
+        "image_url": "https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?auto=format&fit=crop&w=800&q=80",
+        "price": "$12 - $16",
+        "description": "Recline under the full 360-degree Cosmic Skydome on Fri/Sat evenings for star-tours & deep-space shows followed by summit city lights.",
+        "insider_tip": "Book evening Skydome seats ahead and drive up Mt Coot-tha Summit straight after.",
+        "tags": ["Indoor", "Budget", "Late Night", "Romantic"],
+        "slots": {4: ("18:30", "21:00"), 5: ("18:30", "21:00")},
+    },
+    {
+        "slug": "golden-pig-weekend-class",
+        "title": "Golden Pig: Thai Street Food Cooking Masterclass",
+        "category": "Workshops & Classes",
+        "location": "38 Ross St, Newstead, Brisbane",
+        "source": "Golden Pig",
+        "source_url": "https://goldenpig.com.au",
+        "image_url": "https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=800&q=80",
+        "price": "$145 per person",
+        "description": "Hands-on weekend cooking class crafting fragrant Thai curries, wok noodles, and cocktails together in Newstead.",
+        "insider_tip": "Weekend afternoon classes fill fast — book 2 weeks ahead.",
+        "tags": ["Creative", "Indoor", "Food & Drink"],
+        "slots": {5: ("14:00", "16:30"), 6: ("14:00", "16:30")},
+    },
+    {
+        "slug": "wheelhouse-weekend-clay",
+        "title": "The Wheelhouse: Weekend Couples Clay & Pottery Class",
+        "category": "Workshops & Classes",
+        "location": "Newstead / West End Studio, Brisbane",
+        "source": "ClaySchool Brisbane",
+        "source_url": "https://clayschool.com.au",
+        "image_url": "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=900&q=80",
+        "price": "$90 per person",
+        "description": "Spin stoneware bowls and mugs side-by-side on the pottery wheel in a laid-back weekend studio session.",
+        "insider_tip": "Wear clothes you don't mind getting clay splatters on — aprons provided.",
+        "tags": ["Creative", "Indoor", "Romantic"],
+        "slots": {5: ("14:00", "16:30"), 6: ("14:00", "16:30")},
+    },
+    {
+        "slug": "tufting-brisbane-weekend",
+        "title": "Tufting Brisbane: Custom Rug & Wall Hanging Workshop",
+        "category": "Workshops & Classes",
+        "location": "Brisbane CBD Studio",
+        "source": "ClassBento Brisbane",
+        "source_url": "https://classbento.com.au/tufting-classes-brisbane",
+        "image_url": "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=900&q=80",
+        "price": "$150 per person",
+        "description": "Weekend beginner tufting workshop where you shoot yarn together with tufting guns to create a custom mirror rug or bathmat.",
+        "insider_tip": "Pick bold two-tone shapes ahead of class so your piece looks super sharp.",
+        "tags": ["Creative", "Indoor"],
+        "slots": {5: ("14:00", "16:30"), 6: ("14:00", "16:30")},
+    },
+    {
+        "slug": "sourdough-code-weekend",
+        "title": "The Sourdough Code: Weekend Artisan Bread Baking Class",
+        "category": "Workshops & Classes",
+        "location": "Brisbane Baking Studio",
+        "source": "ClassBento Brisbane",
+        "source_url": "https://classbento.com.au",
+        "image_url": "https://images.unsplash.com/photo-1536924940846-227afb31e2a5?auto=format&fit=crop&w=800&q=80",
+        "price": "$95 per person",
+        "description": "Learn weekend starter secrets, folding techniques, and score fresh sourdough boufes to take home warm.",
+        "insider_tip": "Bring a canvas tote bag to carry your starter jar and fresh loaf home.",
+        "tags": ["Creative", "Indoor", "Food & Drink"],
+        "slots": {5: ("14:00", "16:30"), 6: ("14:00", "16:30")},
+    },
+]
+
+WALKIN_BAR_RECAT_IDS = {
+    "mega-brisbane-cbd-8",   # Brooklyn Standard
+    "mega-ext-west-end-2",   # Leftys Music Hall
+    "mega-ext-brisbane-cbd-9",  # Frogs Hollow Saloon
+    "mega-ext-west-end-8",   # Rumpus Room
+    "stay-in-two-player-boardgame",
+}
+
+DROP_NON_ANYTIME_IDS = {
+    "bne-comedy-club",
+    "bne-sitdown-comedy",
+    "bne-jack-johnson-riverstage",
+    "bne-tivoli-indie",
+    "mega-fortitude-valley---james-st-6",
+    "mega-fortitude-valley---james-st-7",
+    "deep-30d-30-the-princess-theatre:-dre",
+    "mega-event-the-zoo-/-brightside-indie-undergro",
+    "bcc-bcc-brisbane-twilight-market-a",
+    "sport-play-feel-good-program-at-south-bank",
+    "bne-milton-market",
+    "bne-jan-powers-powerhouse",
+    "bne-davies-park-market",
+    "bne-city-markets-wednesday",
+    "red-northey-street-city-farm-sunda",
+    "mega-inner-north-&-coast-1",
+    "deep-30d-40-south-bank-riverside-gree",
+    "mega-brisbane-cbd-7",
+    "seq-miami-marketta-gold-coast",
+    "seq-eumundi-artisan-markets",
+    "bne-eat-street",
+    "mega-powerhouse-knockoff-comedy",
+    "deep-30d-28-brisbane-jazz-club:-river",
+    "sport-play-new-farm-parkrun",
+    "sport-play-south-bank-parkrun",
+    "sport-play-sandstorm-beach-volleyball",
+    "bne-distillery-gin",
+    "bne-cork-chroma",
+    "bne-climbing-kp-cliffs",
+    "bne-cycling-riverloop",
+    "bne-council-movewell-yoga",
+    "bne-sciencentre-afterdark",
+    "bne-planetarium-dome",
+    "mega-work-golden-pig-thai-street-food-cooking",
+    "mega-work-the-wheelhouse-wheel-throwing-clay-",
+    "mega-work-tufting-brisbane-custom-rug-&-wall-",
+    "mega-work-the-sourdough-code-artisan-bread-ba",
+    "movie-wicked-cinemas",
+    "movie-gladiator-2-cinemas",
+    "movie-anora-cinemas",
+    "movie-wild-robot-cinemas",
+    "movie-heretic-cinemas",
+    "movie-a-real-pain-cinemas",
+}
+
+
+def expand_recurring_special_events(today_ymd: str, existing_candidates: list[dict], horizon_days: int = 28) -> list[dict]:
+    """Generate dated Special Event cards over the next 4 weeks for day-specific markets, classes & shows."""
+    base_dt = datetime.strptime(today_ymd, "%Y-%m-%d")
+    existing_index: set[tuple[str, str]] = set()
+    for ev in existing_candidates:
+        sd = str(ev.get("start_date") or "")[:10]
+        if sd:
+            existing_index.add((sd, f"{ev.get('title', '')} {ev.get('location', '')}".lower()))
+
+    def _fmt_time(hhmm: str) -> str:
+        hr, mn = map(int, hhmm.split(":"))
+        ampm = "AM" if hr < 12 else "PM"
+        h12 = 12 if (hr % 12 == 0) else (hr % 12)
+        return f"{h12}:{mn:02d} {ampm}"
+
+    out: list[dict] = []
+    for day_offset in range(horizon_days):
+        dt = base_dt + timedelta(days=day_offset)
+        ymd = dt.strftime("%Y-%m-%d")
+        wd = dt.weekday()
+        sunday_num = ((dt.day - 1) // 7) + 1 if wd == 6 else 0
+
+        for spec in RECURRING_DAY_SPECIFIC_SPECS:
+            slot = spec["slots"].get(wd)
+            if not slot:
+                continue
+            nth = spec.get("nth_sundays")
+            if nth and sunday_num not in nth:
+                continue
+            skip_tokens = spec.get("skip_tokens") or ()
+            if skip_tokens and any(
+                sd == ymd and any(tok in txt for tok in skip_tokens)
+                for sd, txt in existing_index
+            ):
+                continue
+
+            start_hhmm, end_hhmm = slot
+            time_disp = f"{dt.strftime('%a, %d %b')} · {_fmt_time(start_hhmm)} – {_fmt_time(end_hhmm)}"
+            out.append({
+                "id": f"rec-{spec['slug']}-{ymd}",
+                "title": spec["title"],
+                "description": spec["description"],
+                "insider_tip": spec["insider_tip"],
+                "category": spec["category"],
+                "location": spec["location"],
+                "time_str": time_disp,
+                "start_date": f"{ymd} {start_hhmm}",
+                "end_date": f"{ymd} {end_hhmm}",
+                "ongoing": False,
+                "price": spec["price"],
+                "source": spec["source"],
+                "source_url": spec["source_url"],
+                "image_url": spec["image_url"],
+                "tags": list(spec["tags"]),
+            })
+    return out
+
 
 def sanitize_image_url(url: str) -> str:
     raw = (url or "").strip()
@@ -2091,9 +2559,18 @@ def build_clean_catalog(try_network: bool = False):
 
     if seq_live_events:
         # Refresh live-scraped records cleanly instead of retaining stale prior live-* entries
-        candidates.extend(r for r in raw_events if not str(r.get("id", "")).startswith("live-"))
+        candidates.extend(
+            r for r in raw_events
+            if not str(r.get("id", "")).startswith(("live-", "rec-"))
+        )
     else:
-        candidates.extend(list(raw_events))
+        candidates.extend(
+            r for r in raw_events
+            if not str(r.get("id", "")).startswith("rec-")
+        )
+
+    # Expand recurring day-specific markets, classes, & weekly shows onto exact calendar dates
+    candidates.extend(expand_recurring_special_events(today_ymd, candidates))
 
     kept = []
     seen_keys = set()
@@ -2108,12 +2585,14 @@ def build_clean_catalog(try_network: bool = False):
         ev_id = (ev.get("id") or "").strip()
         if ev_id in trumba_live_urls:
             ev["source_url"] = trumba_live_urls[ev_id]
+        # Skip undated editorial RSS blog/magazine articles so only real places remain in Anytime Events
         if ev_id.startswith("live-rss-") and not ev.get("start_date"):
-            ev["ongoing"] = True
-            ev["category"] = infer_rss_category(t, ev.get("description", ""))
-        # Drop generic venue placeholders replaced by dated live shows, and stale hardcoded movie cards
-        if ev_id in {"bne-comedy-club", "movie-wicked-cinemas", "movie-gladiator-2-cinemas", "movie-anora-cinemas", "movie-wild-robot-cinemas", "movie-heretic-cinemas", "movie-a-real-pain-cinemas"}:
             continue
+        # Drop generic venue placeholders replaced by dated shows/markets, and stale hardcoded movie cards
+        if ev_id in DROP_NON_ANYTIME_IDS:
+            continue
+        if ev_id in WALKIN_BAR_RECAT_IDS:
+            ev["category"] = "Date Night Specials"
         if ev_id and ev_id in seen_ids:
             continue
         # 1. Strip numbered synthetic filler (#1..#742)
@@ -2140,6 +2619,9 @@ def build_clean_catalog(try_network: bool = False):
         # 6. Normalize ongoing vs dated events and drop past events
         normalized = normalize_event_dates(ev, today_ymd)
         if normalized is None:
+            continue
+        # Anytime Events should only hold open-daily/everyday venues & stay-in nights (not one-off markets/shows/classes)
+        if normalized.get("ongoing") and normalized.get("category") in {"Markets & Pop-ups", "Comedy & Shows", "Music & Concerts", "Workshops & Classes"}:
             continue
 
         # 7. Enrich area, practical tags & verified image URL
