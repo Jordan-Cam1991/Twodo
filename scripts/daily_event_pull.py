@@ -1223,7 +1223,6 @@ def canonical_venue_key(ev: dict) -> str:
         ("enoggera reservoir", "enoggera_walkabout_creek"),
         ("walkabout creek", "enoggera_walkabout_creek"),
         ("lumina wild swim", "enoggera_walkabout_creek"),
-        ("good chat comedy", "good_chat_comedy"),
         ("brisbane distillery", "brisbane_distillery"),
         ("tasting room at brisbane distillery", "brisbane_distillery"),
         ("savile row", "savile_row"),
@@ -1812,11 +1811,11 @@ def classify_area_and_fix_location(ev: dict) -> str:
         ("Logan & Southern Suburbs", "Logan, QLD", ["flagstone", "daisy hill", "logan central", "loganholme", "slacks creek", "springwood", "beenleigh", "parkinson", "acacia ridge", "brendale", "logan"]),
         ("Sunnybank & South", "Sunnybank, Brisbane", ["sunnybank", "market square", "macgregor", "robertson", "eight mile plains", "runcorn", "karawatha", "toohey forest", "mt gravatt", "mount gravatt", "qsac", "nathan", "upper mt gravatt"]),
         ("Hamilton, Ascot & Northshore", "Hamilton & Ascot, Brisbane", ["hamilton", "ascot", "northshore", "eat street", "portside", "racecourse rd", "hendra", "eagle farm", "doomben", "one fish two fish", "byblos", "dendy portside"]),
-        ("Fortitude Valley & James St", "Fortitude Valley, Brisbane", ["fortitude valley", "james st", "calile", "bowen hills", "brunswick st", "winn lane", "bakery lane", "california lane", "gerard's", "same same", "biànca", "bianca", "agnes", "soko", "maya mexican", "cielo", "iris rooftop", "savile row", "finney isles", "baedeker", "dutch courage", "the triffid", "triffid", "fortitude music hall", "the tivoli", "tivoli", "brightside", "the zoo", "crowbar", "tomcat", "wonderland brisbane", "netherworld", "good chat comedy", "honto", "bisou bisou", "mosconi", "joy restaurant"]),
+        ("Fortitude Valley & James St", "Fortitude Valley, Brisbane", ["fortitude valley", "james st", "calile", "bowen hills", "brunswick st", "winn lane", "bakery lane", "california lane", "gerard's", "same same", "biànca", "bianca", "agnes", "soko", "maya mexican", "cielo", "iris rooftop", "savile row", "finney isles", "baedeker", "dutch courage", "the triffid", "triffid", "fortitude music hall", "the tivoli", "tivoli", "brightside", "the zoo", "crowbar", "tomcat", "wonderland brisbane", "netherworld", "ad astra", "honto", "bisou bisou", "mosconi", "joy restaurant"]),
         ("South Bank & Fish Lane", "South Bank, Brisbane", ["south bank", "south brisbane", "qpac", "qagoma", "goma", "cultural precinct", "fish lane", "julius pizzeria", "maeve wine", "lina rooftop", "emporium terrace", "next episode", "queensland museum", "cork & chroma", "brisbane convention"]),
         ("West End & Highgate Hill", "West End, Brisbane", ["west end", "highgate hill", "davies park", "montague rd", "boundary st", "brisbane distillery", "anita gelato", "brisbane brewing co", "morning after", "greek taverna", "gunshop cafe", "catchment brewing", "archive beer", "rumpus room", "little greek"]),
         ("New Farm, Teneriffe & Newstead", "New Farm & Newstead, Brisbane", ["new farm", "teneriffe", "newstead", "gasworks", "powerhouse", "merthyr", "wilson outlook", "howard smith", "range brewing", "green beacon", "zero fox", "beccofino", "new farm deli", "mary mae's", "clayschool", "mas & miek"]),
-        ("Paddington, Rosalie & Milton", "Paddington & Milton, Brisbane", ["paddington", "rosalie", "milton", "red hill", "bardon", "latrobe terrace", "given terrace", "caxton st", "suncorp stadium", "xxxx brewery", "anouk", "shouk", "kettle & tin", "hope & anchor", "il posto", "blue room cinebar", "fritzenberger", "empire revival", "leftys", "lefty's", "sit down comedy", "paddo tavern"]),
+        ("Paddington, Rosalie & Milton", "Paddington & Milton, Brisbane", ["paddington", "petrie terrace", "good chat comedy", "rosalie", "milton", "red hill", "bardon", "latrobe terrace", "given terrace", "caxton st", "suncorp stadium", "xxxx brewery", "anouk", "shouk", "kettle & tin", "hope & anchor", "il posto", "blue room cinebar", "fritzenberger", "empire revival", "leftys", "lefty's", "sit down comedy", "paddo tavern"]),
         ("Woolloongabba & Kangaroo Point", "Woolloongabba & Kangaroo Point", ["woolloongabba", "kangaroo point", "the gabba", "east brisbane", "coorparoo", "stones corner", "logan rd", "1889 enoteca", "c'est bon", "detour", "electric avenue", "norman hotel", "brown dog", "captain burke", "story bridge", "sea legs", "riverlife", "brisbane jazz club", "princess theatre", "morrison hotel", "pawpaw"]),
         ("Bulimba & Hawthorne", "Bulimba & Hawthorne, Brisbane", ["bulimba", "hawthorne", "morningside", "balmoral", "oxford st", "murarrie", "brewdog", "revel brewing", "melrose", "riverbend books", "the jetty oxford", "darvella", "flour & chocolate", "bellissimo"]),
         ("Inner North & Enoggera", "Inner North, Brisbane", ["albion", "windsor", "kedron", "nundah", "clayfield", "newmarket", "enoggera", "walkabout creek", "ashgrove", "everton park", "wilston", "northgate", "herston", "victoria park", "northey st", "chermside", "zillmere", "eatons hill", "golden pig", "farmhouse kedron", "willow & spoon", "craft'd grounds", "vaquero"]),
@@ -2112,8 +2111,8 @@ def build_clean_catalog(try_network: bool = False):
         if ev_id.startswith("live-rss-") and not ev.get("start_date"):
             ev["ongoing"] = True
             ev["category"] = infer_rss_category(t, ev.get("description", ""))
-        # Drop stale hardcoded movie cards that are past being in cinemas!
-        if ev_id in {"movie-wicked-cinemas", "movie-gladiator-2-cinemas", "movie-anora-cinemas", "movie-wild-robot-cinemas", "movie-heretic-cinemas", "movie-a-real-pain-cinemas"}:
+        # Drop generic venue placeholders replaced by dated live shows, and stale hardcoded movie cards
+        if ev_id in {"bne-comedy-club", "movie-wicked-cinemas", "movie-gladiator-2-cinemas", "movie-anora-cinemas", "movie-wild-robot-cinemas", "movie-heretic-cinemas", "movie-a-real-pain-cinemas"}:
             continue
         if ev_id and ev_id in seen_ids:
             continue

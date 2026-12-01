@@ -92,12 +92,16 @@ VENUE_SUBURB_MAP = {
     "miami marketta": "Miami Marketta, Gold Coast",
     "hota": "HOTA, Gold Coast",
     "nightquarter": "NightQuarter, Sunshine Coast",
-    "lefty's": "Lefty's Music Hall, Milton",
+    "lefty's": "Lefty's Music Hall, Petrie Terrace",
     "brooklyn standard": "Brooklyn Standard, Brisbane CBD",
     "brisbane jazz club": "Brisbane Jazz Club, Kangaroo Point",
     "sit down comedy": "The Sit Down Comedy Club, Paddington",
     "paddo tavern": "The Sit Down Comedy Club, Paddington",
     "the paddo": "The Sit Down Comedy Club, Paddington",
+    "good chat comedy": "Good Chat Comedy Club, Petrie Terrace",
+    "chuckleshop": "Good Chat Comedy Club (The Chuckleshop), Petrie Terrace",
+    "ad astra theatre": "Ad Astra Theatre, Fortitude Valley",
+    "ad astra": "Ad Astra Theatre, Fortitude Valley",
     "netherworld": "Netherworld Arcade, Fortitude Valley",
     "gallery of modern art": "QAGOMA, South Brisbane",
     "qagoma": "QAGOMA, South Brisbane",
@@ -1277,6 +1281,108 @@ def _parse_netherworld_json(body: str, today_ymd: str) -> list[dict]:
     return events
 
 
+def _parse_goodchat_page(body: str, today_ymd: str) -> list[dict]:
+    """Parse upcoming show cards from goodchatcomedy.com/shows/ (Elementor loop items)."""
+    if not body:
+        return []
+
+    events = []
+    seen = set()
+    origin = "https://goodchatcomedy.com"
+    blocks = re.split(r'<div[^>]+class=["\'][^"\']*\be-loop-item\b[^"\']*["\']', body, flags=re.I)
+
+    for blk in blocks[1:]:
+        title_m = re.search(
+            r'<h2[^>]+class=["\'][^"\']*elementor-heading-title[^"\']*["\'][^>]*>.*?<a[^>]+href=["\']([^"\']+)["\'][^>]*>(.*?)</a>',
+            blk,
+            re.S | re.I,
+        )
+        if not title_m:
+            continue
+
+        show_url = resolve_url(title_m.group(1), origin)
+        title = clean_text(title_m.group(2))
+        if not title or any(w in title.lower() for w in ("cancelled", "canceled", "postponed")):
+            continue
+
+        shortcodes = [
+            clean_text(s)
+            for s in re.findall(r'<div[^>]+class=["\']elementor-shortcode["\'][^>]*>(.*?)</div>', blk, re.S | re.I)
+        ]
+        shortcodes = [s for s in shortcodes if s and "menu" not in s.lower()]
+        date_raw = next((s for s in shortcodes if re.search(r'\b20\d{2}\b', s)), "")
+        time_raw = next((s for s in shortcodes if re.search(r'\d+\s*(?:am|pm)', s, re.I)), "")
+
+        time_matches = re.findall(r'\b\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm)\b', time_raw.lower())
+        start_time_token = time_matches[0] if time_matches else ""
+        end_time_token = time_matches[1] if len(time_matches) >= 2 else ""
+
+        start_date, ymd, disp = parse_aus_date_str(date_raw, today_ymd, raw_time=start_time_token)
+        if not ymd or ymd < today_ymd:
+            continue
+
+        end_date = None
+        if end_time_token:
+            end_hhmm, end_disp = _normalize_time_24(end_time_token)
+            end_ymd = ymd
+            if start_date and len(start_date) >= 16 and end_hhmm < start_date[11:16]:
+                end_ymd = (datetime.strptime(ymd, "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
+            end_date = f"{end_ymd} {end_hhmm}"
+            if end_disp and disp:
+                disp = f"{disp} – {end_disp}"
+
+        dedup_key = f"{title.lower()}|{start_date or ymd}"
+        if dedup_key in seen:
+            continue
+        seen.add(dedup_key)
+
+        loc_m = re.search(
+            r'elementor-widget-text-editor.*?<div[^>]+class=["\']elementor-widget-container["\'][^>]*>(.*?)</div>',
+            blk,
+            re.S | re.I,
+        )
+        raw_where = clean_text(loc_m.group(1)) if loc_m else ""
+        where_low = raw_where.lower()
+        if "ad astra" in where_low:
+            loc = "Ad Astra Theatre, Fortitude Valley"
+        elif "lefty" in where_low:
+            loc = "Lefty's Music Hall, Petrie Terrace"
+        elif "chuckleshop" in where_low:
+            loc = "Good Chat Comedy Club (The Chuckleshop), Petrie Terrace"
+        elif not raw_where or "good chat" in where_low:
+            loc = "Good Chat Comedy Club, Petrie Terrace"
+        else:
+            loc = canonicalize_venue_location(raw_where, "Petrie Terrace, Brisbane", "Good Chat Comedy Club, Petrie Terrace")
+
+        img_m = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', blk, re.I)
+        img = img_m.group(1) if img_m else ""
+        price = "Free" if re.search(r'\bfree\b', title.lower()) else "See Tickets"
+
+        if not is_clean_seq_event(title, loc, title, show_url):
+            continue
+
+        events.append(_build_event(
+            prefix="goodchat",
+            title=title,
+            ymd=ymd,
+            start_date=start_date,
+            end_date=end_date or start_date,
+            time_str=disp,
+            location=loc,
+            source="Good Chat Comedy Club Official",
+            source_url=show_url,
+            image_url=img,
+            base_url=origin,
+            description=f"{title} live at {loc} on {disp}.",
+            insider_tip="Basement club at 52 Petrie Terrace — arrive early for craft beers & good seats (sit row 3+ if avoiding crowd work!).",
+            price=price,
+            raw_cat="ComedyEvent",
+            extra_tags=["Good Chat Comedy", "Comedy & Shows", "Petrie Terrace"],
+            priority=1,
+        ))
+    return events
+
+
 # ==============================================================================
 # MASTER ORCHESTRATOR
 # ==============================================================================
@@ -1326,6 +1432,13 @@ def pull_all_seq_live_events(today_ymd: str) -> list[dict]:
         "https://www.netherworldarcade.com/wp-json/tribe/events/v1/events?per_page=50",
         lambda b: _parse_netherworld_json(b, today_ymd),
     ))
+    for gc_page in range(1, 8):
+        gc_url = "https://goodchatcomedy.com/shows/" if gc_page == 1 else f"https://goodchatcomedy.com/shows/page/{gc_page}/"
+        jobs.append((
+            f"Good Chat Comedy p{gc_page}",
+            gc_url,
+            lambda b: _parse_goodchat_page(b, today_ymd),
+        ))
 
     # 4. Editorial JSON-LD
     jobs.append((

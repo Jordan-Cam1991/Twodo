@@ -838,12 +838,12 @@ const api = {
         const evArea = (ev.area || '').toLowerCase();
 
         const SUBURB_ALIASES = {
-          'fortitude valley': ['fortitude valley', 'james st', 'james street', 'bowen hills', 'brunswick st', 'chinatown', 'triffid', 'the triffid', 'fortitude music hall', 'tivoli', 'the tivoli', 'netherworld', 'calile', 'howard smith'],
+          'fortitude valley': ['fortitude valley', 'james st', 'james street', 'bowen hills', 'brunswick st', 'chinatown', 'triffid', 'the triffid', 'fortitude music hall', 'tivoli', 'the tivoli', 'netherworld', 'ad astra', 'calile', 'howard smith'],
           'south bank': ['south bank', 'south brisbane', 'qpac', 'qagoma', 'goma', 'fish lane', 'queensland museum', 'cultural precinct', 'brisbane convention'],
           'west end': ['west end', 'highgate hill', 'davies park', 'montague rd', 'boundary st'],
           'brisbane cbd': ['brisbane cbd', 'brisbane city', 'cbd', 'riverfront', 'queen st', 'queen street', 'eagle st', 'eagle street', 'customs house', 'city hall', "queen's wharf", 'queens wharf', 'burnett lane', 'adelaide st', 'george st', 'roma st', 'roma street', 'elizabeth picture', 'museum of brisbane'],
           'new farm': ['new farm', 'teneriffe', 'newstead', 'gasworks', 'powerhouse', 'brisbane powerhouse', 'merthyr', 'howard smith', 'triffid', 'wilson outlook'],
-          'paddington': ['paddington', 'rosalie', 'milton', 'red hill', 'bardon', 'latrobe terrace', 'given terrace', 'caxton st', 'suncorp stadium', 'suncorp', 'sit down comedy', 'paddo tavern', 'blue room cinebar'],
+          'paddington': ['paddington', 'petrie terrace', 'good chat comedy', 'rosalie', 'milton', 'red hill', 'bardon', 'latrobe terrace', 'given terrace', 'caxton st', 'suncorp stadium', 'suncorp', 'sit down comedy', 'paddo tavern', 'blue room cinebar', "lefty's"],
           'woolloongabba': ['woolloongabba', 'kangaroo point', 'the gabba', 'gabba', 'east brisbane', 'coorparoo', 'stones corner', 'princess theatre', 'morrison hotel', 'story bridge', 'captain burke', 'riverlife'],
           'bulimba': ['bulimba', 'hawthorne', 'morningside', 'balmoral', 'oxford st', 'murarrie'],
           'hamilton': ['hamilton', 'ascot', 'northshore', 'eat street', 'portside', 'dendy portside', 'hendra', 'eagle farm', 'doomben', 'racecourse rd'],
