@@ -25,13 +25,31 @@ const discover = {
   pageSize: 24,
   currentPage: 1,
   conciergeState: {
-    intent: 'eat_drink',
-    when: 'tonight',
-    vibe: 'any',
+    mode: 'all', // 'all' | 'special' | 'anytime'
+    intent: 'all',
+    when: 'this_week',
+    selectedDates: [],
+    customStart: null,
+    customEnd: null,
+    price: 'any', // 'any' | 'free' | 'budget' | 'treat'
+    settings: [], // ['Indoor', 'Romantic', 'Late Night']
+    suburbs: [],
     offset: 0
   },
 
   modeCategoryTabs: {
+    all: [
+      { intent: 'all', icon: '✨', label: 'All Events' },
+      { intent: 'anytime_food', icon: '🍽️', label: 'Food & Drink' },
+      { intent: 'anytime_date_night', icon: '🕯️', label: 'Date Night Specials' },
+      { intent: 'special_music', icon: '🎵', label: 'Music & Concerts' },
+      { intent: 'special_shows', icon: '🎭', label: 'Comedy & Shows' },
+      { intent: 'special_sports', icon: '🏟️', label: 'Sports & Active' },
+      { intent: 'special_festivals', icon: '🎨', label: 'Arts & Culture' },
+      { intent: 'special_outdoors', icon: '🌿', label: 'Outdoor & Adventure' },
+      { intent: 'special_markets', icon: '🎪', label: 'Markets & Pop-ups' },
+      { intent: 'anytime_workshops', icon: '🏺', label: 'Workshops & Classes' }
+    ],
     anytime: [
       { intent: 'all', icon: '✨', label: 'All Events' },
       { intent: 'anytime_food', icon: '🍽️', label: 'Food & Drink' },
@@ -202,6 +220,32 @@ const discover = {
     this.loadEvents(false);
   },
 
+  /** Returns non-empty Discover category tabs for a given feed mode ('all' | 'special' | 'anytime'). */
+  getVisibleCategoryTabs(mode = 'special', activeTab = 'all', paramOverrides = {}) {
+    const rawTabs = this.modeCategoryTabs[mode] || this.modeCategoryTabs.anytime;
+    const modePool = this.getMatchingEvents({
+      feed_mode: mode,
+      intent: 'all',
+      sub_intent: 'all',
+      date_range: 'all',
+      custom_start: null,
+      custom_end: null,
+      selected_dates: null,
+      filter: 'all',
+      suburb: 'All',
+      category: 'All',
+      vibe: 'All',
+      price_tier: 'any',
+      search: '',
+      ...paramOverrides
+    });
+    return rawTabs.filter(t => {
+      if (t.intent === 'all' || t.intent === activeTab) return true;
+      if (modePool.length === 0 || typeof api === 'undefined' || !api.matchEventIntent) return true;
+      return modePool.some(ev => api.matchEventIntent(ev, t.intent, 'all'));
+    });
+  },
+
   syncIntentUI() {
     const mode = this.activeFeedMode || 'anytime';
     const effectiveTab = this.activeIntent;
@@ -263,27 +307,7 @@ const discover = {
     if (inp) inp.placeholder = placeholder;
 
     // 4. Render mode-specific Category Tabs in Discover (only tabs with active matches in that mode)
-    const rawTabs = this.modeCategoryTabs[mode] || this.modeCategoryTabs.anytime;
-    const modePool = this.getMatchingEvents({
-      feed_mode: mode,
-      intent: 'all',
-      sub_intent: 'all',
-      date_range: 'all',
-      custom_start: null,
-      custom_end: null,
-      selected_dates: null,
-      filter: 'all',
-      suburb: 'All',
-      category: 'All',
-      vibe: 'All',
-      price_tier: 'any',
-      search: ''
-    });
-    const tabs = rawTabs.filter(t => {
-      if (t.intent === 'all' || t.intent === effectiveTab) return true;
-      if (modePool.length === 0 || typeof api === 'undefined' || !api.matchEventIntent) return true;
-      return modePool.some(ev => api.matchEventIntent(ev, t.intent, 'all'));
-    });
+    const tabs = this.getVisibleCategoryTabs(mode, effectiveTab);
     const discoverStrip = document.getElementById('discover-intent-tiles');
     if (discoverStrip) {
       discoverStrip.innerHTML = tabs.map(t => `
@@ -596,20 +620,25 @@ const discover = {
   },
 
   /** Returns { start: Date, end: Date } for a range id, or null for "any date". */
-  getDateBounds(range = this.activeDateRange) {
+  getDateBounds(
+    range = this.activeDateRange,
+    selectedDatesOverride = this.selectedDates,
+    customStartOverride = this.customStart,
+    customEndOverride = this.customEnd
+  ) {
     const span = (a, b) => ({ start: this.dayOffset(a), end: this.dayOffset(b) });
     if (!range || range === 'all') return null;
     if (range === 'multi_days') {
-      const sorted = (this.selectedDates || []).filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s)).sort();
+      const sorted = (selectedDatesOverride || []).filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s)).sort();
       if (sorted.length === 0) return null;
       return { start: this.parseYMD(sorted[0]), end: this.parseYMD(sorted[sorted.length - 1]) };
     }
     if (range === 'this_week' || range === 'next_7_days') return span(0, 6);
     if (range === 'today') return span(0, 0);
     if (range === 'tomorrow') return span(1, 1);
-    const dayMatch = range.match(/^day_(\d+)$/);
+    const dayMatch = String(range).match(/^day_(\d+)$/);
     if (dayMatch) { const n = Number(dayMatch[1]); return span(n, n); }
-    const weekMatch = range.match(/^week_(\d+)$/);
+    const weekMatch = String(range).match(/^week_(\d+)$/);
     if (weekMatch) { const w = Number(weekMatch[1]); return span(w * 7, w * 7 + 6); }
     if (range === 'this_month') return span(0, 30);
     if (range === 'this_weekend') {
@@ -617,13 +646,12 @@ const discover = {
       const dow = today.getDay(); // 0 Sun ... 6 Sat
       if (dow === 6) return span(0, 1);           // Saturday: Sat + Sun
       if (dow === 5) return span(0, 2);           // Friday: Fri + Sat + Sun
-      // On Sunday (or Mon–Thu), "This Weekend (Fri – Sun)" spans the upcoming Fri–Sun of the current week
       const toFri = (5 - dow + 7) % 7;
       return span(toFri, toFri + 2);
     }
     if (range === 'custom') {
-      const s = this.parseYMD(this.customStart);
-      const e = this.parseYMD(this.customEnd);
+      const s = this.parseYMD(customStartOverride);
+      const e = this.parseYMD(customEndOverride);
       if (s && e) return s <= e ? { start: s, end: e } : { start: e, end: s };
       return null;
     }
@@ -650,12 +678,16 @@ const discover = {
     return opts;
   },
 
-  /** Short label for the calendar chip / swiper pill, e.g. "All Upcoming", "This Week", "Today", "Sat 28, Sun 29". */
-  getDateChipLabel() {
-    const r = this.activeDateRange;
+  /** Formats any date filter selection into a compact UI label shared by Discover and Pick For Us. */
+  formatDateChipText(
+    r = this.activeDateRange,
+    selectedDatesOverride = this.selectedDates,
+    customStartOverride = this.customStart,
+    customEndOverride = this.customEnd
+  ) {
     if (!r || r === 'all') return 'All Upcoming';
     if (r === 'multi_days') {
-      const days = (this.selectedDates || []).filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s)).sort();
+      const days = (selectedDatesOverride || []).filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s)).sort();
       if (days.length === 0) return 'All Upcoming';
       if (days.length === 1) return this.fmtShort(this.parseYMD(days[0]));
       if (days.length <= 3) {
@@ -675,10 +707,43 @@ const discover = {
     if (r === 'week_3') return 'In 3 Weeks';
     if (r === 'this_month') return 'Next 30 Days';
     if (r === 'this_weekend') return 'This Weekend';
-    const b = this.getDateBounds(r);
+    const b = this.getDateBounds(r, selectedDatesOverride, customStartOverride, customEndOverride);
     if (!b) return 'All Upcoming';
     if (b.start.getTime() === b.end.getTime()) return this.fmtShort(b.start);
     return `${this.fmtDayMonth(b.start)} – ${this.fmtDayMonth(b.end)}`;
+  },
+
+  /** Short label for the Discover calendar chip, e.g. "All Upcoming", "This Week", "Today", "Sat 28, Sun 29". */
+  getDateChipLabel() {
+    return this.formatDateChipText(this.activeDateRange, this.selectedDates, this.customStart, this.customEnd);
+  },
+
+  /** Compact suburb/area summary shared across Discover and Pick For Us chips. */
+  formatSuburbChipText(subs = this.selectedSuburbs) {
+    const list = Array.isArray(subs) ? subs : [];
+    if (list.length === 0) return 'South East QLD';
+    if (list.length === 1) {
+      if (list[0] === 'Brisbane') return 'All Brisbane';
+      const found = this.filterDefinitions.suburb.options.find(o => o.id === list[0]);
+      return found ? (found.shortLabel || list[0]) : list[0];
+    }
+    if (list.length === 2) return `${list[0]} + 1`;
+    return `${list.length} Areas`;
+  },
+
+  /** Resolves structured API date query parameters for Discover, modal previews, and Pick For Us. */
+  resolveDateFilterFields(rangeId, selectedDatesList = [], customStartVal = null, customEndVal = null, enabled = true) {
+    if (!enabled) {
+      return { date_range: 'all', custom_start: null, custom_end: null, selected_dates: null };
+    }
+    const isMulti = rangeId === 'multi_days' && Array.isArray(selectedDatesList) && selectedDatesList.length > 0;
+    const bounds = !isMulti ? this.getDateBounds(rangeId, selectedDatesList, customStartVal, customEndVal) : null;
+    return {
+      date_range: isMulti ? 'multi_days' : (bounds ? 'custom' : 'all'),
+      custom_start: bounds ? this.toYMD(bounds.start) : null,
+      custom_end: bounds ? this.toYMD(bounds.end) : null,
+      selected_dates: isMulti ? [...selectedDatesList] : null
+    };
   },
 
   isDefaultDate() {
@@ -689,10 +754,13 @@ const discover = {
   getFilterParams() {
     const searchVal = this.searchQuery || document.getElementById('discover-search-input')?.value || '';
     const mode = this.activeFeedMode || 'anytime';
-    // Date filter applies ONLY when browsing Special Events!
-    const useDateFilter = (mode === 'special');
-    const isMulti = useDateFilter && this.activeDateRange === 'multi_days' && (this.selectedDates || []).length > 0;
-    const bounds = (useDateFilter && !isMulti) ? this.getDateBounds() : null;
+    const dateFields = this.resolveDateFilterFields(
+      this.activeDateRange,
+      this.selectedDates,
+      this.customStart,
+      this.customEnd,
+      mode === 'special'
+    );
     return {
       city: (typeof app !== 'undefined' && app.currentCity) || 'Brisbane',
       feed_mode: mode,
@@ -705,10 +773,7 @@ const discover = {
       sort_by: this.sortBy || 'recommended',
       search: searchVal,
       filter: this.activeFilter || 'all',
-      date_range: isMulti ? 'multi_days' : (bounds ? 'custom' : 'all'),
-      custom_start: bounds ? this.toYMD(bounds.start) : null,
-      custom_end: bounds ? this.toYMD(bounds.end) : null,
-      selected_dates: isMulti ? [...this.selectedDates] : null
+      ...dateFields
     };
   },
 
@@ -1396,34 +1461,48 @@ const discover = {
   // ---------------------------------------------------------------------------
   // 15-SECOND COUPLE DATE CONCIERGE (3 Quick Choices → Top 3 Hand-Picked Ideas)
   // ---------------------------------------------------------------------------
-  openConcierge() {
-    const intentMap = {
-      eat_drink: 'eat_drink',
-      anytime_food: 'eat_drink',
-      anytime_date_night: 'eat_drink',
-      activity: 'activity',
-      anytime_sports: 'activity',
-      anytime_arts: 'activity',
-      anytime_workshops: 'activity',
-      special_festivals: 'activity',
-      outdoors: 'outdoors',
-      anytime_outdoor: 'outdoors',
-      anytime_sightseeing: 'outdoors',
-      special_outdoors: 'outdoors',
-      low_key: 'low_key',
-      whats_on: 'whats_on',
-      special_music: 'whats_on',
-      special_sports: 'whats_on',
-      special_shows: 'whats_on',
-      special_markets: 'whats_on',
-      anytime_music: 'whats_on',
-      anytime_shows: 'whats_on',
-      anytime_markets: 'whats_on'
-    };
+  /** Returns normalized state for the Pick For Us concierge page. */
+  getConciergeState() {
+    const st = this.conciergeState || {};
     this.conciergeState = {
-      intent: intentMap[this.activeIntent] || this.conciergeState?.intent || 'eat_drink',
-      when: this.conciergeState?.when || 'tonight',
-      vibe: this.conciergeState?.vibe || 'any',
+      mode: ['all', 'special', 'anytime'].includes(st.mode) ? st.mode : 'all',
+      intent: st.intent || 'all',
+      when: st.when || 'this_week',
+      selectedDates: Array.isArray(st.selectedDates) ? st.selectedDates : [],
+      customStart: st.customStart || null,
+      customEnd: st.customEnd || null,
+      price: ['any', 'free', 'budget', 'treat'].includes(st.price) ? st.price : 'any',
+      settings: Array.isArray(st.settings) ? st.settings : [],
+      suburbs: Array.isArray(st.suburbs) ? st.suburbs : [],
+      offset: Number.isFinite(st.offset) ? st.offset : 0
+    };
+    return this.conciergeState;
+  },
+
+  /** Returns Discover-aligned category tabs for Pick For Us in the active mode. */
+  getPickFeelingTabs(mode = this.getConciergeState().mode, activeIntent = 'all') {
+    const resolvedMode = ['all', 'special', 'anytime'].includes(mode) ? mode : 'all';
+    const suburbs = this.getConciergeState().suburbs;
+    return this.getVisibleCategoryTabs(resolvedMode, activeIntent, {
+      suburb: suburbs.length > 0 ? suburbs.join(',') : 'All'
+    });
+  },
+
+  openConcierge() {
+    const mode = this.activeFeedMode === 'special' || this.activeFeedMode === 'anytime'
+      ? this.activeFeedMode
+      : 'all';
+    const keptVibes = (this.selectedVibes || []).filter(v => ['Indoor', 'Romantic', 'Late Night'].includes(v));
+    this.conciergeState = {
+      mode,
+      intent: this.activeIntent || 'all',
+      when: mode === 'special' ? (this.activeDateRange || 'this_week') : 'this_week',
+      selectedDates: mode === 'special' ? [...(this.selectedDates || [])] : [],
+      customStart: mode === 'special' ? (this.customStart || null) : null,
+      customEnd: mode === 'special' ? (this.customEnd || null) : null,
+      price: ['free', 'budget'].includes(this.priceTier) ? this.priceTier : 'any',
+      settings: keptVibes,
+      suburbs: [...(this.selectedSuburbs || [])],
       offset: 0
     };
     if (typeof app !== 'undefined' && app.navigate) {
@@ -1439,78 +1518,147 @@ const discover = {
     }
   },
 
+  setConciergeMode(mode) {
+    const st = this.getConciergeState();
+    const nextMode = ['all', 'special', 'anytime'].includes(mode) ? mode : 'all';
+    st.mode = nextMode;
+    const validTabs = this.getPickFeelingTabs(nextMode, 'all');
+    if (!validTabs.some(t => t.intent === st.intent)) {
+      st.intent = 'all';
+    }
+    st.offset = 0;
+    this.renderConcierge();
+  },
+
   setConciergeOption(key, val) {
-    this.conciergeState[key] = val;
-    this.conciergeState.offset = 0;
+    const st = this.getConciergeState();
+    if (key === 'intent' && st.intent === val && val !== 'all') {
+      st.intent = 'all';
+    } else {
+      st[key] = val;
+    }
+    st.offset = 0;
+    this.renderConcierge();
+  },
+
+  setConciergeWhen(presetId) {
+    const st = this.getConciergeState();
+    const norm = this.normalizeDateOptionId(presetId || 'this_week');
+    const curNorm = this.normalizeDateOptionId(st.when);
+    const isClearable = ['day_0', 'day_1', 'this_weekend'].includes(norm) && curNorm === norm && st.selectedDates.length === 0;
+    st.when = isClearable ? (this.defaultDateRange || 'this_week') : norm;
+    st.selectedDates = [];
+    st.customStart = null;
+    st.customEnd = null;
+    st.offset = 0;
+    this.renderConcierge();
+  },
+
+  setConciergePrice(tier) {
+    const st = this.getConciergeState();
+    st.price = (tier !== 'any' && st.price === tier) ? 'any' : (tier || 'any');
+    st.offset = 0;
+    this.renderConcierge();
+  },
+
+  toggleConciergeSetting(settingId) {
+    const st = this.getConciergeState();
+    st.settings = st.settings.includes(settingId)
+      ? st.settings.filter(v => v !== settingId)
+      : [...st.settings, settingId];
+    st.offset = 0;
+    this.renderConcierge();
+  },
+
+  resetConciergeFilters() {
+    this.conciergeState = {
+      mode: 'all',
+      intent: 'all',
+      when: this.defaultDateRange || 'this_week',
+      selectedDates: [],
+      customStart: null,
+      customEnd: null,
+      price: 'any',
+      settings: [],
+      suburbs: [],
+      offset: 0
+    };
     this.renderConcierge();
   },
 
   dealConciergePicks() {
-    this.conciergeState.offset += 3;
+    const st = this.getConciergeState();
+    st.offset += 3;
     this.renderConcierge();
   },
 
-  /** Roll a fresh random mood + offset combination that guarantees date matches. */
+  /** Roll a fresh Discover-aligned category, date, and budget/setting combination with guaranteed matches. */
   rollRandomConcierge() {
-    const intents = ['eat_drink', 'activity', 'whats_on', 'outdoors', 'low_key', 'surprise'];
-    const whens = ['tonight', 'day', 'weekend', 'late_night'];
-    const vibes = ['any', 'budget', 'treat', 'indoor'];
+    const st = this.getConciergeState();
+    const tabs = this.getPickFeelingTabs(st.mode, 'all').filter(t => t.intent !== 'all');
+    const whenPool = st.mode === 'anytime' ? ['all'] : ['all', 'day_0', 'day_1', 'this_weekend', 'this_week'];
+    const pricePool = ['any', 'any', 'free', 'budget', 'treat'];
+    const settingPool = ['Indoor', 'Romantic', 'Late Night'];
     const pickRandom = arr => arr[Math.floor(Math.random() * arr.length)];
 
-    this.conciergeState.intent = pickRandom(intents);
-    this.conciergeState.when = pickRandom(whens);
-    this.conciergeState.vibe = pickRandom(vibes);
+    if (tabs.length > 0) st.intent = pickRandom(tabs).intent;
+    st.when = pickRandom(whenPool);
+    st.selectedDates = [];
+    st.customStart = null;
+    st.customEnd = null;
+    st.price = pickRandom(pricePool);
+    st.settings = Math.random() < 0.35 ? [pickRandom(settingPool)] : [];
 
     let matches = this.getConciergeMatches();
     if (matches.length === 0) {
-      this.conciergeState.vibe = 'any';
+      st.settings = [];
+      st.price = 'any';
       matches = this.getConciergeMatches();
     }
     if (matches.length === 0) {
-      this.conciergeState.intent = 'surprise';
+      st.when = 'all';
       matches = this.getConciergeMatches();
     }
-    this.conciergeState.offset = matches.length > 3 ? Math.floor(Math.random() * matches.length) : 0;
+    if (matches.length === 0) {
+      st.intent = 'all';
+      matches = this.getConciergeMatches();
+    }
+    st.offset = matches.length > 3 ? Math.floor(Math.random() * matches.length) : 0;
     this.renderConcierge();
   },
 
-  /** Build a concise "why we picked this" label tailored to the active concierge filters. */
+  /** Build a concise "why we picked this" label tailored to the active Pick For Us filters. */
   buildPickReasonLabel(ev, st) {
     if (ev.planner_id) return '✅ Already on your shared planner';
-    if (st.vibe === 'indoor') return '🌧️ Cosy indoor date spot';
-    if (st.vibe === 'budget') return '⚡ Great value under $30';
-    if (st.vibe === 'treat') return '🍷 Special treat night out';
-    if (!ev.ongoing) return '🎟️ Live dated event while it’s on';
-    if (st.when === 'weekend') return '🥂 Top weekend pick together';
-    if (st.when === 'day') return '☀️ Sunny daytime date idea';
-    if (st.when === 'late_night') return '🌙 Great for after hours';
-    return '💖 Curated for your next date';
+    if (st.settings?.includes('Indoor')) return '🌧️ Cosy indoor date spot';
+    if (st.settings?.includes('Romantic')) return '🕯️ Romantic date vibe';
+    if (st.settings?.includes('Late Night')) return '🌙 Great past 8pm';
+    if (st.price === 'free') return '🆓 Free date idea';
+    if (st.price === 'budget') return '⚡ Great value under $30';
+    if (st.price === 'treat') return '🍷 Special treat night out';
+    if (!ev.ongoing) {
+      const wn = this.normalizeDateOptionId(st.when);
+      if (wn === 'day_0') return '🔥 On today while it’s live';
+      if (wn === 'day_1') return '🌅 Happening tomorrow';
+      if (wn === 'this_weekend') return '🥂 Top weekend pick';
+      return '🎟️ Live dated event';
+    }
+    return '🌟 Open daily Anytime pick';
   },
 
   applyConciergeToFeed() {
-    const st = this.conciergeState;
-    if (st.intent === 'whats_on') {
-      this.activeFeedMode = 'special';
-      this.activeIntent = 'all';
-    } else {
-      this.activeFeedMode = 'anytime';
-      this.activeIntent = st.intent === 'surprise' ? 'all' : st.intent;
-    }
+    const st = this.getConciergeState();
+    this.activeFeedMode = st.mode === 'anytime' ? 'anytime' : 'special';
+    this.activeIntent = st.intent || 'all';
     this.activeSubIntent = 'all';
-    this.selectedDates = [];
-    if (st.when === 'tonight') {
-      this.activeDateRange = 'today';
-    } else if (st.when === 'weekend') {
-      this.activeDateRange = 'this_weekend';
-    } else {
-      this.activeDateRange = this.defaultDateRange;
-    }
-    this.selectedVibes = [];
-    if (st.vibe === 'budget') this.selectedVibes = ['Budget'];
-    else if (st.vibe === 'indoor') this.selectedVibes = ['Indoor'];
+    this.activeDateRange = this.activeFeedMode === 'special' ? (st.when || this.defaultDateRange) : this.defaultDateRange;
+    this.selectedDates = this.activeFeedMode === 'special' ? [...(st.selectedDates || [])] : [];
+    this.customStart = this.activeFeedMode === 'special' ? st.customStart : null;
+    this.customEnd = this.activeFeedMode === 'special' ? st.customEnd : null;
+    this.selectedSuburbs = [...(st.suburbs || [])];
+    this.selectedVibes = [...(st.settings || [])];
+    this.priceTier = ['free', 'budget'].includes(st.price) ? st.price : 'any';
     this.closeConcierge();
-    this.syncIntentUI();
-    this.updateActiveFilterPillBar();
     this.updateFilterHeaderBadges();
     this.loadEvents(false, { resetPage: true });
     if (typeof app !== 'undefined' && app.activeTab !== 'discover') {
@@ -1518,81 +1666,134 @@ const discover = {
     }
   },
 
-  getConciergeMatches() {
-    const st = this.conciergeState;
-    const enriched = api.getLocalEnrichedEvents({
+  /** Builds shared Discover query params for the active Pick For Us filter state. */
+  getConciergeFilterParams(paramOverrides = {}) {
+    const st = this.getConciergeState();
+    const dateEnabled = st.mode !== 'anytime';
+    const dateFields = this.resolveDateFilterFields(
+      st.when,
+      st.selectedDates,
+      st.customStart,
+      st.customEnd,
+      dateEnabled
+    );
+    return {
       city: (typeof app !== 'undefined' && app.currentCity) || 'Brisbane',
-      intent: st.intent === 'surprise' ? 'all' : st.intent,
-      date_range: 'all'
-    }).events || [];
+      feed_mode: st.mode === 'special' ? 'special' : (st.mode === 'anytime' ? 'anytime' : 'all'),
+      intent: st.intent || 'all',
+      sub_intent: 'all',
+      suburb: st.suburbs.length > 0 ? st.suburbs.join(',') : 'All',
+      vibe: st.settings.length > 0 ? st.settings.join(',') : 'All',
+      price_tier: st.price === 'free' ? 'free' : (st.price === 'budget' ? 'budget' : 'any'),
+      category: 'All',
+      search: '',
+      filter: 'all',
+      ...dateFields,
+      ...paramOverrides
+    };
+  },
 
-    const candidates = enriched.filter(ev => {
-      if (typeof api !== 'undefined' && api.isPastEvent && api.isPastEvent(ev)) return false;
-      const t = `${ev.title || ''} ${ev.description || ''} ${ev.time_str || ''} ${(ev.tags || []).join(' ')} ${ev.vibe || ''}`.toLowerCase();
-      const price = String(ev.price || ev.price_str || '');
+  getConciergeMatches() {
+    const st = this.getConciergeState();
+    const list = this.getMatchingEvents(this.getConciergeFilterParams());
 
-      // Vibe filter
-      if (st.vibe === 'budget' && !(['Free', '$'].includes(price) || t.includes('free') || t.includes('under $') || t.includes('budget'))) {
-        return false;
-      }
-      if (st.vibe === 'treat' && ['Free', '$'].includes(price)) {
-        return false;
-      }
-      if (st.vibe === 'indoor' && !['indoor', 'cinema', 'gallery', 'museum', 'pottery', 'arcade', 'bowling', 'restaurant', 'bar', 'bistro', 'theatre', 'qpac', 'bathhouse'].some(k => t.includes(k))) {
-        return false;
-      }
-      return true;
+    const filtered = st.price === 'treat'
+      ? list.filter(ev => !(typeof api !== 'undefined' && api.isBudgetOrFreeEvent && api.isBudgetOrFreeEvent(ev)))
+      : list;
+
+    if (st.mode !== 'all') return filtered;
+
+    // In combined All mode, prioritise dated Special Events matching explicit short date presets while keeping variety
+    const specificWhen = ['day_0', 'day_1', 'this_weekend', 'multi_days', 'custom'].includes(this.normalizeDateOptionId(st.when));
+    if (!specificWhen) return filtered;
+
+    return [...filtered].sort((a, b) => {
+      const sa = (!a.ongoing ? 12 : 0) + (a.planner_id ? 4 : 0);
+      const sb = (!b.ongoing ? 12 : 0) + (b.planner_id ? 4 : 0);
+      return sb - sa;
     });
+  },
 
-    // Score candidates (timing & weekend special boost)
-    const scored = candidates.map(ev => {
-      let score = 0;
-      if (ev.planner_id) score += 10;
-      const t = `${ev.title || ''} ${ev.description || ''} ${ev.time_str || ''} ${(ev.tags || []).join(' ')}`.toLowerCase();
-      if (st.when === 'tonight' && ['evening', 'night', 'dinner', 'bar', 'pm', 'late'].some(k => t.includes(k))) score += 15;
-      if (st.when === 'day' && ['morning', 'day', 'brunch', 'cafe', 'bakery', 'walk', 'picnic', 'market', 'am'].some(k => t.includes(k))) score += 15;
-      if (st.when === 'late_night' && ['late', '10pm', '11pm', 'midnight', 'speakeasy', 'dessert', 'stargazing'].some(k => t.includes(k))) score += 20;
-      if (st.when === 'weekend' && !ev.ongoing) score += 20;
-      return { ev, score };
-    });
+  /** Builds a single Pick For Us showcase card HTML. */
+  renderConciergePickCard(ev, idx, cityName, st) {
+    const rankLabels = ['✨ #1 Top Pick', '🔥 #2 Runner-Up', '💎 #3 Hidden Gem'];
+    const locLabel = ev.location || ev.location_name || cityName;
+    const priceLabel = ev.price || ev.price_str || ev.price_level || '$$';
+    const catBadge = ev.category || (ev.ongoing ? 'Anytime Event' : 'Special Event');
+    const modeTag = ev.ongoing ? 'Anytime Event' : 'Special Event';
+    const reasonText = this.buildPickReasonLabel(ev, st);
+    const linkInfo = this.getEventLinkInfo(ev);
+    const extHtml = linkInfo
+      ? `<span class="meta-dot">•</span><a href="${this.escapeHtml(linkInfo.url)}" target="_blank" rel="noopener noreferrer" class="card-source-link">${linkInfo.label}</a>`
+      : '';
+    const tipRaw = ev.insider_tip || ev.description || '';
+    const tipSnippet = tipRaw.length > 120 ? `${tipRaw.slice(0, 117).trim()}...` : tipRaw;
+    const inPlanner = Boolean(ev.planner_id);
 
-    scored.sort((a, b) => b.score - a.score);
-    return scored.map(s => s.ev);
+    return `
+      <article class="pick-feature-card ${idx === 0 ? 'is-top-pick' : ''}" style="--pick-idx:${idx};" onclick="discover.goToEventCard('${ev.id}')" title="Tap to view this event card">
+        <div class="pick-feature-media">
+          <img class="pick-feature-img" src="${this.escapeHtml(ev.image_url || '')}" alt="${this.escapeHtml(ev.title)}" onerror="this.onerror=null;window.api?api.onImgError(this):this.src='https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80'">
+          <div class="pick-feature-scrim"></div>
+          <span class="pick-rank-badge ${idx === 0 ? 'is-gold' : ''}">${rankLabels[idx] || `#${idx + 1} Pick`}</span>
+          <span class="card-price-badge">${this.escapeHtml(priceLabel)}</span>
+          <span class="pick-media-tag">${this.escapeHtml(catBadge)} · ${modeTag}</span>
+        </div>
+
+        <div class="pick-feature-body">
+          <div class="pick-reason-row">
+            <span class="pick-reason-pill">${reasonText}</span>
+          </div>
+          <h4 class="pick-feature-title">${this.escapeHtml(ev.title)}</h4>
+          <div class="pick-feature-meta" onclick="event.stopPropagation()">
+            <a href="https://maps.apple.com/?q=${encodeURIComponent(`${locLabel}, ${cityName}`)}" target="_blank" rel="noopener noreferrer" class="card-map-link">📍 ${this.escapeHtml(locLabel)} <span class="map-link-arrow">↗</span></a>
+            <span class="meta-dot">•</span>
+            <span>${this.formatWhen(ev)}</span>
+            ${extHtml}
+          </div>
+          ${tipSnippet ? `<div class="pick-tip-box">${ev.insider_tip ? '💡' : '✨'} ${this.escapeHtml(tipSnippet)}</div>` : ''}
+          <div class="pick-feature-actions" onclick="event.stopPropagation()">
+            <button type="button" class="btn-planner-card ${inPlanner ? 'in-planner' : ''}" onclick="planner.openScheduleModal('${ev.id}', null, ${ev.planner_id ? `'${ev.planner_id}'` : 'null'})">
+              ${inPlanner ? '✅ Added to Planner' : '📅 Add to Planner'}
+            </button>
+            <button type="button" class="pick-view-btn" onclick="discover.goToEventCard('${ev.id}')">👀 View →</button>
+          </div>
+        </div>
+      </article>
+    `;
   },
 
   renderConcierge() {
     const body = document.getElementById('concierge-body');
     if (!body) return;
-    const st = this.conciergeState;
-    const isSolo = (typeof firebaseService !== 'undefined') ? firebaseService.isSolo : false;
-    const activeVoter = app.getActiveVoterName();
-    const u1 = isSolo ? activeVoter : (app.profile?.user1_name || 'Emma');
-    const u2 = isSolo ? 'Partner' : (app.profile?.user2_name || 'Jordan');
-    const heroHeading = (!isSolo && u2 && u2 !== 'Partner')
-      ? `${this.escapeHtml(u1)} &amp; ${this.escapeHtml(u2)}'s Concierge`
-      : `${this.escapeHtml(activeVoter)}'s Date Concierge`;
+    const st = this.getConciergeState();
     const cityName = (typeof app !== 'undefined' && app.currentCity) ? app.currentCity : 'Brisbane';
-
-    const intentOpts = [
-      { id: 'eat_drink', icon: '🍽️', title: 'Eat &amp; Drink', sub: 'Dinner, bars &amp; cafes' },
-      { id: 'activity', icon: '🎯', title: 'Fun Activity', sub: 'Games, pottery &amp; chill' },
-      { id: 'whats_on', icon: '🎟️', title: 'Live Show', sub: 'Gigs, comedy &amp; sports' },
-      { id: 'outdoors', icon: '🌿', title: 'Outdoors', sub: 'Lookouts &amp; walks' },
-      { id: 'low_key', icon: '🌙', title: 'Low-Key', sub: 'Cosy &amp; easy-going' },
-      { id: 'surprise', icon: '🎲', title: 'Surprise Us', sub: 'Mix it all up' }
+    const feelingTabs = this.getPickFeelingTabs(st.mode, st.intent);
+    const whenChipLabel = this.formatDateChipText(st.when, st.selectedDates, st.customStart, st.customEnd);
+    const normWhen = this.normalizeDateOptionId(st.when);
+    const whenQuickChips = [
+      { id: 'all', label: '✨ All Upcoming' },
+      { id: 'day_0', label: '🔥 Today' },
+      { id: 'day_1', label: '🌅 Tomorrow' },
+      { id: 'this_weekend', label: '🥂 Weekend' },
+      { id: 'this_week', label: '🗓️ This Week' }
     ];
-    const whenOpts = [
-      { id: 'tonight', label: '🔥 Tonight', short: 'Tonight' },
-      { id: 'day', label: '☀️ Day Date', short: 'Day Date' },
-      { id: 'weekend', label: '🥂 Weekend', short: 'This Weekend' },
-      { id: 'late_night', label: '🌙 Late Night', short: 'Late Night' }
+    const quickWhenIds = new Set(whenQuickChips.map(w => w.id));
+    const isCustomOrModalWhen = st.mode !== 'anytime' && (!quickWhenIds.has(normWhen) || st.selectedDates.length > 0);
+    const priceChips = [
+      { id: 'any', label: '💫 Any' },
+      { id: 'free', label: '🆓 Free' },
+      { id: 'budget', label: '⚡ ≤$30' },
+      { id: 'treat', label: '🍷 Treat' }
     ];
-    const vibeOpts = [
-      { id: 'any', label: '💫 Any Budget' },
-      { id: 'budget', label: '⚡ Free / ≤$30' },
-      { id: 'treat', label: '🍷 Treat Night' },
-      { id: 'indoor', label: '🌧️ Indoor Cosy' }
+    const settingChips = [
+      { id: 'Indoor', label: '🌧️ Indoor' },
+      { id: 'Romantic', label: '🕯️ Romantic' },
+      { id: 'Late Night', label: '🌙 Past 8pm' }
     ];
+    const areaLabel = this.formatSuburbChipText(st.suburbs);
+    const hasCustomWhen = st.mode !== 'anytime' && normWhen !== (this.defaultDateRange || 'this_week');
+    const hasActiveFilters = st.mode !== 'all' || st.intent !== 'all' || hasCustomWhen || st.price !== 'any' || st.settings.length > 0 || st.suburbs.length > 0;
 
     const matches = this.getConciergeMatches();
     const total = matches.length;
@@ -1601,61 +1802,79 @@ const discover = {
     for (let i = 0; i < Math.min(3, total); i++) {
       picks.push(matches[(startIdx + i) % total]);
     }
-    const whenMeta = whenOpts.find(w => w.id === st.when) || whenOpts[0];
-    const rankLabels = ['✨ #1 Top Pick', '🔥 #2 Runner-Up', '💎 #3 Hidden Gem'];
 
     body.innerHTML = `
-      <div class="pick-hero-card">
-        <div class="pick-hero-top">
-          <div class="pick-hero-copy">
-            <span class="pick-hero-eyebrow">🪄 Guided Date Concierge</span>
-            <h2 class="pick-hero-title">${heroHeading}</h2>
-            <p class="pick-hero-sub">${total} curated ${this.escapeHtml(cityName)} ideas ready for ${this.escapeHtml(whenMeta.short)}</p>
-          </div>
-          <button type="button" class="pick-surprise-btn" onclick="discover.rollRandomConcierge()" title="Roll a random mood, time and vibe">
-            🎲 Surprise Roll
-          </button>
+      <div class="pick-header-bar">
+        <div class="pick-title-group">
+          <h2 class="pick-page-title">🪄 Pick For Us</h2>
+          <span class="pick-page-meta">${total} ${this.escapeHtml(cityName)} ideas</span>
+        </div>
+        <div class="pick-top-actions">
+          ${hasActiveFilters ? `<button type="button" class="pick-reset-link" onclick="discover.resetConciergeFilters()">Reset</button>` : ''}
+          <button type="button" class="pick-surprise-btn" onclick="discover.rollRandomConcierge()" title="Roll random filters and deal 3 fresh picks">🎲 Surprise</button>
         </div>
       </div>
 
-      <div class="concierge-steps pick-steps-card">
-        <div class="concierge-step-row">
-          <span class="concierge-step-label">1. What are you feeling?</span>
-          <div class="pick-mood-grid">
-            ${intentOpts.map(o => `
-              <button type="button" class="pick-mood-tile ${st.intent === o.id ? 'active' : ''}" onclick="discover.setConciergeOption('intent', '${o.id}')">
-                <span class="pick-mood-icon">${o.icon}</span>
-                <span class="pick-mood-text">
-                  <strong>${o.title}</strong>
-                  <span>${o.sub}</span>
-                </span>
+      <div class="pick-controls-card">
+        <div class="pick-filter-group">
+          <div class="pick-group-head">
+            <span class="pick-group-label">What are you feeling?</span>
+            <div class="pick-mode-segmented" role="tablist" aria-label="Event type">
+              <button type="button" class="pick-mode-seg ${st.mode === 'all' ? 'active' : ''}" onclick="discover.setConciergeMode('all')">✨ All</button>
+              <button type="button" class="pick-mode-seg ${st.mode === 'special' ? 'active' : ''}" onclick="discover.setConciergeMode('special')">🎟️ Special</button>
+              <button type="button" class="pick-mode-seg ${st.mode === 'anytime' ? 'active' : ''}" onclick="discover.setConciergeMode('anytime')">🌟 Anytime</button>
+            </div>
+          </div>
+          <div class="pick-chip-rail" id="pick-feeling-rail">
+            ${feelingTabs.map(t => `
+              <button type="button" class="pick-filter-pill ${st.intent === t.intent ? 'active' : ''}" data-intent="${t.intent}" onclick="discover.setConciergeOption('intent', '${t.intent}')">
+                <span>${t.icon}</span><span>${t.label}</span>
               </button>
             `).join('')}
           </div>
         </div>
 
-        <div class="pick-substeps-row">
-          <div class="concierge-step-row">
-            <span class="concierge-step-label">2. When?</span>
-            <div class="concierge-pills">
-              ${whenOpts.map(o => `<button type="button" class="concierge-opt-pill ${st.when === o.id ? 'active' : ''}" onclick="discover.setConciergeOption('when', '${o.id}')">${o.label}</button>`).join('')}
+        ${st.mode !== 'anytime' ? `
+          <div class="pick-filter-group">
+            <div class="pick-group-head">
+              <span class="pick-group-label">When?</span>
+            </div>
+            <div class="pick-chip-rail" id="pick-when-rail">
+              <button type="button" class="pick-filter-pill is-picker ${isCustomOrModalWhen ? 'active' : ''}" onclick="discover.openPickFilterModal('date')" title="Open calendar date picker">
+                📅 <span>${this.escapeHtml(whenChipLabel)}</span> ▾
+              </button>
+              ${whenQuickChips.map(w => `
+                <button type="button" class="pick-filter-pill ${normWhen === w.id && st.selectedDates.length === 0 ? 'active' : ''}" onclick="discover.setConciergeWhen('${w.id}')">${w.label}</button>
+              `).join('')}
             </div>
           </div>
-          <div class="concierge-step-row">
-            <span class="concierge-step-label">3. Budget &amp; Setting?</span>
-            <div class="concierge-pills">
-              ${vibeOpts.map(o => `<button type="button" class="concierge-opt-pill ${st.vibe === o.id ? 'active' : ''}" onclick="discover.setConciergeOption('vibe', '${o.id}')">${o.label}</button>`).join('')}
-            </div>
+        ` : ''}
+
+        <div class="pick-filter-group">
+          <div class="pick-group-head">
+            <span class="pick-group-label">Budget &amp; Setting</span>
+          </div>
+          <div class="pick-chip-rail" id="pick-setting-rail">
+            ${priceChips.map(p => `
+              <button type="button" class="pick-filter-pill ${st.price === p.id ? 'active' : ''}" onclick="discover.setConciergePrice('${p.id}')">${p.label}</button>
+            `).join('')}
+            <span class="pick-rail-divider" aria-hidden="true"></span>
+            ${settingChips.map(s => `
+              <button type="button" class="pick-filter-pill ${st.settings.includes(s.id) ? 'active' : ''}" onclick="discover.toggleConciergeSetting('${s.id}')">${s.label}</button>
+            `).join('')}
+            <button type="button" class="pick-filter-pill is-picker ${st.suburbs.length > 0 ? 'active' : ''}" onclick="discover.openPickFilterModal('suburb')" title="Filter by suburb or area">
+              📍 <span>${this.escapeHtml(areaLabel)}</span> ▾
+            </button>
           </div>
         </div>
       </div>
 
       <div class="pick-results-bar">
         <div class="pick-results-heading">
-          <span>🎯 Your 3 Tailored Picks</span>
+          <span>🎯 Top 3 Picks</span>
           <span class="pick-match-pill">${total} matching</span>
         </div>
-        ${total > 3 ? `<button type="button" class="btn-concierge-shuffle" onclick="discover.dealConciergePicks()">🔄 Deal 3 New Picks</button>` : ''}
+        ${total > 3 ? `<button type="button" class="btn-concierge-shuffle" onclick="discover.dealConciergePicks()">🔄 Deal 3 New</button>` : ''}
       </div>
 
       <div class="pick-cards-stack">
@@ -1663,68 +1882,13 @@ const discover = {
           <div class="pick-empty-card">
             <span class="pick-empty-emoji">🔮</span>
             <h4>No exact matches for that combo</h4>
-            <p>Try loosening your budget filter or roll a completely fresh mix.</p>
+            <p>Try widening the date range, clearing a setting filter, or rolling a fresh mix.</p>
             <div class="empty-state-actions">
-              <button type="button" class="btn btn-secondary btn-sm" onclick="discover.setConciergeOption('vibe', 'any')">💫 Show Any Budget</button>
-              <button type="button" class="btn btn-primary btn-sm" onclick="discover.rollRandomConcierge()">🎲 Surprise Roll</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="discover.setConciergeWhen('all')">✨ All Upcoming Dates</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="discover.resetConciergeFilters()">Reset Filters</button>
             </div>
           </div>
-        ` : picks.map((ev, idx) => {
-          const locLabel = ev.location || ev.location_name || cityName;
-          const priceLabel = ev.price || ev.price_str || ev.price_level || '$$';
-          const catBadge = ev.category || (ev.ongoing ? 'Anytime Event' : 'Special Event');
-          const modeTag = ev.ongoing ? 'Anytime Event' : 'Special Event';
-          const reasonText = this.buildPickReasonLabel(ev, st);
-          const linkInfo = this.getEventLinkInfo(ev);
-          const extHtml = linkInfo
-            ? `<span class="meta-dot">•</span><a href="${this.escapeHtml(linkInfo.url)}" target="_blank" rel="noopener noreferrer" class="card-source-link">${linkInfo.label}</a>`
-            : '';
-          const tipRaw = ev.insider_tip || ev.description || '';
-          const tipSnippet = tipRaw.length > 135 ? `${tipRaw.slice(0, 132).trim()}...` : tipRaw;
-          const inPlanner = Boolean(ev.planner_id);
-
-          return `
-            <article class="pick-feature-card ${idx === 0 ? 'is-top-pick' : ''}" style="--pick-idx:${idx};" onclick="discover.goToEventCard('${ev.id}')" title="Tap to view this event card">
-              <div class="pick-feature-media">
-                <img class="pick-feature-img" src="${this.escapeHtml(ev.image_url || '')}" alt="${this.escapeHtml(ev.title)}" onerror="this.onerror=null;window.api?api.onImgError(this):this.src='https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80'">
-                <div class="pick-feature-scrim"></div>
-                <span class="pick-rank-badge ${idx === 0 ? 'is-gold' : ''}">${rankLabels[idx] || `#${idx + 1} Pick`}</span>
-                <span class="card-price-badge">${this.escapeHtml(priceLabel)}</span>
-                <span class="pick-media-tag">${this.escapeHtml(catBadge)} · ${modeTag}</span>
-              </div>
-
-              <div class="pick-feature-body">
-                <div class="pick-reason-row">
-                  <span class="pick-reason-pill">${reasonText}</span>
-                </div>
-                <h4 class="pick-feature-title">${this.escapeHtml(ev.title)}</h4>
-                <div class="pick-feature-meta" onclick="event.stopPropagation()">
-                  <a href="https://maps.apple.com/?q=${encodeURIComponent(`${locLabel}, ${cityName}`)}" target="_blank" rel="noopener noreferrer" class="card-map-link">📍 ${this.escapeHtml(locLabel)} <span class="map-link-arrow">↗</span></a>
-                  <span class="meta-dot">•</span>
-                  <span>🗓️ ${this.formatWhen(ev)}</span>
-                  ${extHtml}
-                </div>
-                ${tipSnippet ? `
-                  <div class="pick-tip-box">${ev.insider_tip ? '💡' : '✨'} ${this.escapeHtml(tipSnippet)}</div>
-                ` : ''}
-                <div class="pick-feature-actions" onclick="event.stopPropagation()">
-                  <button type="button" class="btn-planner-card ${inPlanner ? 'in-planner' : ''}" onclick="planner.openScheduleModal('${ev.id}', null, ${ev.planner_id ? `'${ev.planner_id}'` : 'null'})">
-                    ${inPlanner ? '✅ Added to Planner' : '📅 Add to Planner'}
-                  </button>
-                  <button type="button" class="pick-view-btn" onclick="discover.goToEventCard('${ev.id}')">👀 View Card →</button>
-                </div>
-              </div>
-            </article>
-          `;
-        }).join('')}
-      </div>
-
-      <div class="concierge-footer pick-page-footer">
-        <button type="button" class="btn btn-secondary btn-sm" onclick="app.navigate('discover')">← Back to Discover</button>
-        <div class="pick-footer-right">
-          ${total > 3 ? `<button type="button" class="btn btn-secondary btn-sm" onclick="discover.dealConciergePicks()">🎲 Shuffle</button>` : ''}
-          <button type="button" class="btn btn-primary btn-sm" onclick="discover.applyConciergeToFeed()">Browse All ${total} Ideas →</button>
-        </div>
+        ` : picks.map((ev, idx) => this.renderConciergePickCard(ev, idx, cityName, st)).join('')}
       </div>
     `;
   },
@@ -1824,7 +1988,33 @@ const discover = {
   // ---------------------------------------------------------------------------
   // UNIFIED BOTTOM SHEET FILTER ENGINE (Eventbrite / Fever / Airbnb Style)
   // ---------------------------------------------------------------------------
+  modalContext: 'discover', // 'discover' | 'pick'
+
+  /** Returns whether the When calendar/preset tab is active in the modal's current context. */
+  isDateTabEnabledForModal() {
+    if (this.modalContext === 'pick') {
+      return this.getConciergeState().mode !== 'anytime';
+    }
+    return this.activeFeedMode === 'special';
+  },
+
   initDraftStateFromCurrent() {
+    if (this.modalContext === 'pick') {
+      const st = this.getConciergeState();
+      this.draftState = {
+        dateRange: this.normalizeDateOptionId(st.when || this.defaultDateRange || 'this_week'),
+        selectedDates: [...(st.selectedDates || [])],
+        customStart: st.customStart || null,
+        customEnd: st.customEnd || null,
+        suburbs: [...(st.suburbs || [])],
+        vibes: [...(st.settings || [])],
+        categories: [],
+        priceTier: st.price === 'treat' ? 'any' : (st.price || 'any'),
+        sortBy: 'recommended',
+        _wasTreat: st.price === 'treat'
+      };
+      return;
+    }
     this.draftState = {
       dateRange: this.normalizeDateOptionId(this.activeDateRange || this.defaultDateRange || 'this_week'),
       selectedDates: [...(this.selectedDates || [])],
@@ -1901,39 +2091,37 @@ const discover = {
     const d = this.draftState;
     if (!d) return {};
 
-    const mode = this.activeFeedMode || 'special';
-    const isSpecial = mode === 'special';
-    const isMulti = isSpecial && d.dateRange === 'multi_days' && (d.selectedDates || []).length > 0;
-    let bounds = null;
-    if (isSpecial && !isMulti) {
-      if (d.dateRange === 'custom') {
-        const sVal = d.customStart || (typeof document !== 'undefined' ? document.getElementById('modal-date-start')?.value : null) || this.toYMD(this.dayOffset(0));
-        const eVal = d.customEnd || (typeof document !== 'undefined' ? document.getElementById('modal-date-end')?.value : null) || this.toYMD(this.dayOffset(13));
-        const s = this.parseYMD(sVal);
-        const e = this.parseYMD(eVal);
-        if (s && e) bounds = s <= e ? { start: s, end: e } : { start: e, end: s };
-      } else {
-        bounds = this.getDateBounds(d.dateRange);
-      }
-    }
+    const isPick = this.modalContext === 'pick';
+    const pickSt = isPick ? this.getConciergeState() : null;
+    const mode = isPick
+      ? (pickSt.mode === 'special' ? 'special' : (pickSt.mode === 'anytime' ? 'anytime' : 'all'))
+      : (this.activeFeedMode || 'special');
+    const dateEnabled = this.isDateTabEnabledForModal();
+    const sFallback = typeof document !== 'undefined' ? document.getElementById('modal-date-start')?.value : null;
+    const eFallback = typeof document !== 'undefined' ? document.getElementById('modal-date-end')?.value : null;
+    const dateFields = this.resolveDateFilterFields(
+      d.dateRange,
+      d.selectedDates,
+      d.customStart || sFallback || this.toYMD(this.dayOffset(0)),
+      d.customEnd || eFallback || this.toYMD(this.dayOffset(13)),
+      dateEnabled
+    );
 
     return {
       feed_mode: mode,
-      intent: this.activeIntent || 'all',
-      sub_intent: this.activeSubIntent || 'all',
+      intent: isPick ? (pickSt.intent || 'all') : (this.activeIntent || 'all'),
+      sub_intent: isPick ? 'all' : (this.activeSubIntent || 'all'),
       suburb: (d.suburbs || []).length > 0 ? d.suburbs.join(',') : 'All',
       vibe: (d.vibes || []).length > 0 ? d.vibes.join(',') : 'All',
       category: (d.categories || []).length > 0 ? d.categories.join(',') : 'All',
       price_tier: d.priceTier || 'any',
       sort_by: d.sortBy || 'recommended',
-      date_range: isMulti ? 'multi_days' : (bounds ? 'custom' : 'all'),
-      custom_start: bounds ? this.toYMD(bounds.start) : null,
-      custom_end: bounds ? this.toYMD(bounds.end) : null,
-      selected_dates: isMulti ? [...d.selectedDates] : null
+      ...dateFields
     };
   },
 
   openFilterModal(type = 'all') {
+    this.modalContext = 'discover';
     if (typeof app !== 'undefined' && app.activeTab && app.activeTab !== 'discover') {
       app.navigate('discover');
     }
@@ -1956,8 +2144,27 @@ const discover = {
     }
   },
 
+  /** Opens the shared interactive calendar/area sheet directly over the Pick For Us page. */
+  openPickFilterModal(type = 'date') {
+    this.modalContext = 'pick';
+    const st = this.getConciergeState();
+    const targetType = (type === 'date' && st.mode === 'anytime')
+      ? 'suburb'
+      : (this.filterDefinitions[type] ? type : 'date');
+
+    this.currentModalType = targetType;
+    this.initDraftStateFromCurrent();
+    this.switchFilterModalTab(targetType, false);
+
+    const modal = document.getElementById('filter-modal');
+    if (modal) {
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+  },
+
   switchFilterModalTab(tabType, render = true) {
-    const resolved = (tabType === 'date' && this.activeFeedMode !== 'special')
+    const resolved = (tabType === 'date' && !this.isDateTabEnabledForModal())
       ? 'all'
       : (this.filterDefinitions[tabType] ? tabType : 'all');
     this.currentModalType = resolved;
@@ -1983,15 +2190,15 @@ const discover = {
   renderModalTabs() {
     const wrap = document.getElementById('filter-modal-tabs');
     if (!wrap) return;
-    const isSpecial = this.activeFeedMode === 'special';
+    const showWhenTab = this.isDateTabEnabledForModal();
     const d = this.draftState || {};
-    const whenActive = isSpecial && d.dateRange && d.dateRange !== (this.defaultDateRange || 'this_week');
+    const whenActive = showWhenTab && d.dateRange && d.dateRange !== (this.defaultDateRange || 'this_week');
     const whereCount = (d.suburbs || []).length;
     const vibeCostCount = (d.vibes || []).length + (d.priceTier && d.priceTier !== 'any' ? 1 : 0) + (d.sortBy && d.sortBy !== 'recommended' ? 1 : 0);
 
     const tabs = [
       { id: 'all', label: '🎚️ All' },
-      ...(isSpecial ? [{ id: 'date', label: `📅 When${whenActive ? ' •' : ''}` }] : []),
+      ...(showWhenTab ? [{ id: 'date', label: `📅 When${whenActive ? ' •' : ''}` }] : []),
       { id: 'suburb', label: `📍 Where${whereCount > 0 ? ` (${whereCount})` : ''}` },
       { id: 'vibe', label: `✨ Vibe & Cost${vibeCostCount > 0 ? ` (${vibeCostCount})` : ''}` }
     ];
@@ -2009,6 +2216,7 @@ const discover = {
     }
     this.currentModalType = null;
     this.draftState = null;
+    this.modalContext = 'discover';
   },
 
   handleModalOverlayClick(e) {
@@ -2020,44 +2228,50 @@ const discover = {
   /** Computes live matching activity count for a specific date range id or selected date list. */
   getDateRangePreviewCount(rangeId, selectedDatesOverride = null) {
     if (typeof api === 'undefined' || !api.getLocalEnrichedEvents) return 0;
-    const isMulti = rangeId === 'multi_days';
-    const selList = isMulti
-      ? (selectedDatesOverride || this.selectedDates || [])
-      : null;
-    let bounds = (!isMulti) ? this.getDateBounds(rangeId) : null;
-    if (rangeId === 'custom' && !bounds && typeof document !== 'undefined') {
-      const s = this.parseYMD(document.getElementById('modal-date-start')?.value || this.toYMD(this.dayOffset(0)));
-      const e = this.parseYMD(document.getElementById('modal-date-end')?.value || this.toYMD(this.dayOffset(13)));
-      if (s && e) bounds = s <= e ? { start: s, end: e } : { start: e, end: s };
-    }
     const baseDraft = this.draftState || {};
-    return this.getDedupedCount({
-      feed_mode: 'special',
-      intent: 'all',
+    const isPick = this.modalContext === 'pick';
+    const pickSt = isPick ? this.getConciergeState() : null;
+    const sFallback = typeof document !== 'undefined' ? document.getElementById('modal-date-start')?.value : null;
+    const eFallback = typeof document !== 'undefined' ? document.getElementById('modal-date-end')?.value : null;
+    const dateFields = this.resolveDateFilterFields(
+      rangeId,
+      selectedDatesOverride || (isPick ? pickSt.selectedDates : this.selectedDates) || [],
+      baseDraft.customStart || sFallback || this.toYMD(this.dayOffset(0)),
+      baseDraft.customEnd || eFallback || this.toYMD(this.dayOffset(13)),
+      true
+    );
+    const list = this.getMatchingEvents({
+      feed_mode: isPick
+        ? (pickSt.mode === 'special' ? 'special' : (pickSt.mode === 'anytime' ? 'anytime' : 'all'))
+        : 'special',
+      intent: isPick ? (pickSt.intent || 'all') : 'all',
       sub_intent: 'all',
       filter: 'all',
-      suburb: (baseDraft.suburbs || []).length > 0 ? baseDraft.suburbs.join(',') : (this.selectedSuburbs.length > 0 ? this.selectedSuburbs.join(',') : 'All'),
-      vibe: (baseDraft.vibes || []).length > 0 ? baseDraft.vibes.join(',') : (this.selectedVibes.length > 0 ? this.selectedVibes.join(',') : 'All'),
+      suburb: (baseDraft.suburbs || []).length > 0 ? baseDraft.suburbs.join(',') : (isPick ? (pickSt.suburbs.join(',') || 'All') : (this.selectedSuburbs.length > 0 ? this.selectedSuburbs.join(',') : 'All')),
+      vibe: (baseDraft.vibes || []).length > 0 ? baseDraft.vibes.join(',') : (isPick ? (pickSt.settings.join(',') || 'All') : (this.selectedVibes.length > 0 ? this.selectedVibes.join(',') : 'All')),
       price_tier: baseDraft.priceTier || this.priceTier || 'any',
-      date_range: isMulti ? 'multi_days' : (bounds ? 'custom' : 'all'),
-      custom_start: bounds ? this.toYMD(bounds.start) : null,
-      custom_end: bounds ? this.toYMD(bounds.end) : null,
-      selected_dates: isMulti ? selList : null
+      ...dateFields
     });
+    if (isPick && baseDraft._wasTreat && typeof api !== 'undefined' && api.isBudgetOrFreeEvent) {
+      return list.filter(ev => !api.isBudgetOrFreeEvent(ev)).length;
+    }
+    return list.length;
   },
 
   /** Computes live matching activity count for the current draft filter selection inside the modal. */
   getModalPreviewCount() {
     if (typeof api === 'undefined' || !api.getLocalEnrichedEvents) return null;
     if (!this.draftState) this.initDraftStateFromCurrent();
+    const isPick = this.modalContext === 'pick';
     if (this.currentModalType === 'date') {
       this.syncDraftFromModalSet('date');
       const d = this.draftState;
+      const activeIntent = isPick ? this.getConciergeState().intent : this.activeIntent;
       const useScopedFilters = Boolean(
         (d.suburbs || []).length > 0 ||
         (d.vibes || []).length > 0 ||
         (d.priceTier && d.priceTier !== 'any') ||
-        (this.activeIntent && this.activeIntent !== 'all')
+        (activeIntent && activeIntent !== 'all')
       );
       if (!useScopedFilters) {
         if (d.dateRange === 'multi_days' && (d.selectedDates || []).length > 1) {
@@ -2066,7 +2280,11 @@ const discover = {
         return this.getDateRangePreviewCount(d.dateRange || 'all');
       }
     }
-    return this.getDedupedCount(this.buildDraftFilterOverrides());
+    const list = this.getMatchingEvents(this.buildDraftFilterOverrides());
+    if (isPick && this.draftState._wasTreat && typeof api !== 'undefined' && api.isBudgetOrFreeEvent) {
+      return list.filter(ev => !api.isBudgetOrFreeEvent(ev)).length;
+    }
+    return list.length;
   },
 
   buildDateSectionHtml() {
@@ -2107,8 +2325,10 @@ const discover = {
       `;
     }
 
-    const defaultStart = d.customStart || this.customStart || this.toYMD(this.dayOffset(0));
-    const defaultEnd = d.customEnd || this.customEnd || this.toYMD(this.dayOffset(13));
+    const ctxCustomStart = this.modalContext === 'pick' ? this.getConciergeState().customStart : this.customStart;
+    const ctxCustomEnd = this.modalContext === 'pick' ? this.getConciergeState().customEnd : this.customEnd;
+    const defaultStart = d.customStart || ctxCustomStart || this.toYMD(this.dayOffset(0));
+    const defaultEnd = d.customEnd || ctxCustomEnd || this.toYMD(this.dayOffset(13));
     const minDate = this.toYMD(this.dayOffset(0));
 
     return `
@@ -2213,7 +2433,7 @@ const discover = {
     ];
     const sortOpts = [
       { id: 'recommended', label: '✨ Best Match' },
-      ...(this.activeFeedMode === 'special' ? [{ id: 'soonest', label: '⏰ Soonest First' }] : []),
+      ...(this.isDateTabEnabledForModal() ? [{ id: 'soonest', label: '⏰ Soonest First' }] : []),
       { id: 'free_first', label: '🆓 Free & Cheap First' }
     ];
     const vibeOpts = (this.filterDefinitions.vibe?.options || []).filter(o => !['Budget', 'Free'].includes(o.id));
@@ -2263,10 +2483,13 @@ const discover = {
 
     const matchCount = this.getModalPreviewCount();
     if (applyBtn) {
-      const isSpecial = (this.currentModalType === 'date' || this.activeFeedMode === 'special');
-      const noun = isSpecial
-        ? (matchCount === 1 ? 'Special Event' : 'Special Events')
-        : (matchCount === 1 ? 'Event' : 'Events');
+      const isPick = this.modalContext === 'pick';
+      const isSpecial = !isPick && (this.currentModalType === 'date' || this.activeFeedMode === 'special');
+      const noun = isPick
+        ? (matchCount === 1 ? 'Matching Idea' : 'Matching Ideas')
+        : (isSpecial
+            ? (matchCount === 1 ? 'Special Event' : 'Special Events')
+            : (matchCount === 1 ? 'Event' : 'Events'));
       if (matchCount !== null) {
         applyBtn.textContent = matchCount === 0 ? 'Show 0 Matches (Broaden Filters)' : `Show ${matchCount} ${noun} ✨`;
         applyBtn.classList.toggle('is-zero', matchCount === 0);
@@ -2277,7 +2500,7 @@ const discover = {
 
     if (def.type === 'all') {
       const sections = [];
-      if (this.activeFeedMode === 'special') {
+      if (this.isDateTabEnabledForModal()) {
         sections.push(`<div class="filter-sheet-divider-block"><h4 class="filter-sheet-group-title">📅 When</h4>${this.buildDateSectionHtml()}</div>`);
       }
       sections.push(`<div class="filter-sheet-divider-block"><h4 class="filter-sheet-group-title">✨ Cost, Sort &amp; Vibe</h4>${this.buildCostVibeSortSectionHtml()}</div>`);
@@ -2417,8 +2640,10 @@ const discover = {
         this.modalSelectedSet.clear();
         this.modalSelectedSet.add(normId);
         if (normId === 'custom') {
-          if (!this.draftState.customStart) this.draftState.customStart = this.customStart || this.toYMD(this.dayOffset(0));
-          if (!this.draftState.customEnd) this.draftState.customEnd = this.customEnd || this.toYMD(this.dayOffset(13));
+          const ctxStart = this.modalContext === 'pick' ? this.getConciergeState().customStart : this.customStart;
+          const ctxEnd = this.modalContext === 'pick' ? this.getConciergeState().customEnd : this.customEnd;
+          if (!this.draftState.customStart) this.draftState.customStart = ctxStart || this.toYMD(this.dayOffset(0));
+          if (!this.draftState.customEnd) this.draftState.customEnd = ctxEnd || this.toYMD(this.dayOffset(13));
         }
       }
       this.syncDraftFromModalSet('date');
@@ -2516,22 +2741,43 @@ const discover = {
       }
     }
 
+    const isPickCtx = this.modalContext === 'pick';
     const d = this.draftState;
+    let nextCustomStart = null;
+    let nextCustomEnd = null;
     if (d.dateRange === 'custom') {
       const s = d.customStart || document.getElementById('modal-date-start')?.value || null;
       const e = d.customEnd || document.getElementById('modal-date-end')?.value || null;
       if (s && e) {
-        this.customStart = s <= e ? s : e;
-        this.customEnd = s <= e ? e : s;
+        nextCustomStart = s <= e ? s : e;
+        nextCustomEnd = s <= e ? e : s;
       } else {
         if (typeof app !== 'undefined' && app.showToast) app.showToast('Pick both a start and end date 📅');
         return;
       }
-    } else {
-      this.customStart = null;
-      this.customEnd = null;
     }
 
+    if (isPickCtx) {
+      const st = this.getConciergeState();
+      st.when = d.dateRange || this.defaultDateRange || 'this_week';
+      st.selectedDates = [...(d.selectedDates || [])];
+      st.customStart = nextCustomStart;
+      st.customEnd = nextCustomEnd;
+      st.suburbs = [...(d.suburbs || [])];
+      st.settings = (d.vibes || []).filter(v => ['Indoor', 'Romantic', 'Late Night'].includes(v));
+      if (d.priceTier && d.priceTier !== 'any') {
+        st.price = d.priceTier;
+      } else if (!d._wasTreat) {
+        st.price = 'any';
+      }
+      st.offset = 0;
+      this.closeFilterModal();
+      this.renderConcierge();
+      return;
+    }
+
+    this.customStart = nextCustomStart;
+    this.customEnd = nextCustomEnd;
     this.activeDateRange = d.dateRange || this.defaultDateRange || 'this_week';
     this.selectedDates = [...(d.selectedDates || [])];
     this.selectedSuburbs = [...(d.suburbs || [])];
@@ -2551,23 +2797,10 @@ const discover = {
     const isDateFiltered = !this.isDefaultDate();
     this.updateDateChipLabels();
 
-    // Update Suburb pill label
     const subCount = this.selectedSuburbs.length;
-    let subLabel = 'South East QLD';
-    if (subCount === 1) {
-      if (this.selectedSuburbs[0] === 'Brisbane') {
-        subLabel = 'All Brisbane';
-      } else {
-        const found = this.filterDefinitions.suburb.options.find(o => o.id === this.selectedSuburbs[0]);
-        subLabel = found ? (found.shortLabel || this.selectedSuburbs[0]) : this.selectedSuburbs[0];
-      }
-    } else if (subCount === 2) {
-      subLabel = `${this.selectedSuburbs[0]} + 1`;
-    } else if (subCount > 2) {
-      subLabel = `${subCount} Areas`;
-    }
+    const subLabel = this.formatSuburbChipText(this.selectedSuburbs);
     const subLabelEl = document.getElementById('suburb-chip-label');
-    if (subLabelEl) subLabelEl.textContent = subCount === 0 ? 'South East QLD' : subLabel;
+    if (subLabelEl) subLabelEl.textContent = subLabel;
     const subBtn = document.getElementById('mood-chip-suburb');
     if (subBtn) subBtn.classList.toggle('active', subCount > 0);
 

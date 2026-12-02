@@ -6939,57 +6939,67 @@ html.device-authenticated #app-container {
 .pick-page-shell {
   max-width: 760px;
   margin: 0 auto;
-  padding: 0.25rem 0 2.25rem;
+  padding: 0.15rem 0 2rem;
 }
 
 .pick-page-body {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 0.65rem;
 }
 
-.pick-hero-card {
-  background: linear-gradient(135deg, #fff1f2 0%, #fdf2f8 52%, #f5f3ff 100%);
-  border: 1px solid #fbcfe8;
-  border-radius: 22px;
-  padding: 1.05rem 1.15rem;
-  box-shadow: 0 10px 26px rgba(244, 63, 94, 0.08);
-}
-
-.pick-hero-top {
+.pick-header-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.9rem;
+  gap: 0.6rem;
+  padding: 0 0.15rem;
 }
 
-.pick-hero-copy {
+.pick-title-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
   min-width: 0;
 }
 
-.pick-hero-eyebrow {
-  display: inline-block;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #be123c;
-  margin-bottom: 0.2rem;
-}
-
-.pick-hero-title {
+.pick-page-title {
   margin: 0;
-  font-size: 1.32rem;
+  font-size: 1.15rem;
   font-weight: 800;
   color: #0f172a;
-  line-height: 1.18;
+  line-height: 1.15;
 }
 
-.pick-hero-sub {
-  margin: 0.24rem 0 0;
-  font-size: 0.84rem;
-  color: #475569;
-  font-weight: 500;
+.pick-page-meta {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.pick-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.pick-reset-link {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.28rem 0.45rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.pick-reset-link:hover {
+  color: #e11d48;
+  background: #fff1f2;
 }
 
 .pick-surprise-btn {
@@ -6999,127 +7009,165 @@ html.device-authenticated #app-container {
   background: linear-gradient(135deg, #f43f5e 0%, #8b5cf6 100%);
   color: #ffffff;
   font-family: inherit;
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   font-weight: 800;
-  padding: 0.62rem 1rem;
+  padding: 0.38rem 0.85rem;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 6px 16px rgba(244, 63, 94, 0.28);
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  box-shadow: 0 4px 12px rgba(244, 63, 94, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .pick-surprise-btn:hover {
-  transform: translateY(-1px) scale(1.02);
-  box-shadow: 0 8px 20px rgba(139, 92, 246, 0.3);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(139, 92, 246, 0.28);
 }
 
-.pick-steps-card {
+.pick-controls-card {
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 20px;
-  padding: 1rem;
-  margin-bottom: 0;
-  gap: 0.95rem;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
-}
-
-.pick-mood-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-
-.pick-mood-tile {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.62rem 0.7rem;
-  border-radius: 14px;
-  border: 1.5px solid #e2e8f0;
-  background: #f8fafc;
-  text-align: left;
-  font-family: inherit;
-  cursor: pointer;
-  transition: all 0.16s ease;
-  min-width: 0;
-}
-
-.pick-mood-tile:hover {
-  background: #ffffff;
-  border-color: #fda4af;
-  transform: translateY(-1px);
-}
-
-.pick-mood-tile.active {
-  background: linear-gradient(135deg, #f43f5e 0%, #8b5cf6 100%);
-  border-color: transparent;
-  color: #ffffff;
-  box-shadow: 0 6px 16px rgba(244, 63, 94, 0.24);
-}
-
-.pick-mood-icon {
-  font-size: 1.3rem;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
-.pick-mood-text {
+  border-radius: 16px;
+  padding: 0.58rem 0.72rem;
   display: flex;
   flex-direction: column;
-  min-width: 0;
+  gap: 0.46rem;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
 }
 
-.pick-mood-text strong {
-  font-size: 0.82rem;
-  font-weight: 800;
-  color: #0f172a;
-  line-height: 1.15;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.pick-mood-text span {
-  font-size: 0.7rem;
-  font-weight: 500;
-  color: #64748b;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-top: 2px;
-}
-
-.pick-mood-tile.active .pick-mood-text strong,
-.pick-mood-tile.active .pick-mood-text span {
-  color: #ffffff;
-}
-
-.pick-mood-tile.active .pick-mood-text span {
-  opacity: 0.9;
-}
-
-.pick-substeps-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.85rem;
-  padding-top: 0.75rem;
+.pick-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding-top: 0.44rem;
   border-top: 1px solid #f1f5f9;
+}
+
+.pick-filter-group:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.pick-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 22px;
+}
+
+.pick-group-label {
+  font-size: 0.67rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #475569;
+}
+
+.pick-mode-segmented {
+  display: inline-flex;
+  align-items: center;
+  background: #f1f5f9;
+  border-radius: 9999px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.pick-mode-seg {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.18rem 0.52rem;
+  border-radius: 9999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+
+.pick-mode-seg.active {
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 800;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+}
+
+.pick-chip-rail {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0.36rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 1px 0;
+}
+
+.pick-chip-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.pick-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  height: 30px;
+  padding: 0 0.68rem;
+  border-radius: 9999px;
+  border: 1.5px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.pick-filter-pill:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.pick-filter-pill.is-picker {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.pick-filter-pill.active {
+  background: #fff1f2;
+  border-color: #f43f5e;
+  color: #be123c;
+  font-weight: 800;
+  box-shadow: 0 1px 4px rgba(244, 63, 94, 0.14);
+}
+
+.pick-rail-divider {
+  width: 1px;
+  height: 18px;
+  background: #e2e8f0;
+  flex-shrink: 0;
+  margin: 0 0.12rem;
 }
 
 .pick-results-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.65rem;
-  padding: 0 0.15rem;
+  gap: 0.5rem;
+  padding: 0.05rem 0.15rem;
 }
 
 .pick-results-heading {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.45rem;
-  font-size: 0.96rem;
+  gap: 0.4rem;
+  font-size: 0.88rem;
   font-weight: 800;
   color: #0f172a;
 }
@@ -7128,16 +7176,16 @@ html.device-authenticated #app-container {
   background: #fff1f2;
   color: #be123c;
   border: 1px solid #fecdd3;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 800;
-  padding: 0.16rem 0.55rem;
+  padding: 0.12rem 0.5rem;
   border-radius: 9999px;
 }
 
 .pick-cards-stack {
   display: flex;
   flex-direction: column;
-  gap: 0.95rem;
+  gap: 0.85rem;
 }
 
 @keyframes pickCardEnter {
@@ -7154,9 +7202,9 @@ html.device-authenticated #app-container {
 .pick-feature-card {
   background: #ffffff;
   border: 1.5px solid #e2e8f0;
-  border-radius: 20px;
+  border-radius: 18px;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
   cursor: pointer;
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
   animation: pickCardEnter 0.24s ease both;
@@ -7170,12 +7218,12 @@ html.device-authenticated #app-container {
 
 .pick-feature-card.is-top-pick {
   border-color: rgba(244, 63, 94, 0.35);
-  box-shadow: 0 10px 28px rgba(244, 63, 94, 0.12);
+  box-shadow: 0 10px 26px rgba(244, 63, 94, 0.12);
 }
 
 .pick-feature-media {
   position: relative;
-  height: 178px;
+  height: 168px;
   background: #0f172a;
   overflow: hidden;
 }
@@ -7196,16 +7244,16 @@ html.device-authenticated #app-container {
 
 .pick-rank-badge {
   position: absolute;
-  top: 12px;
-  left: 12px;
+  top: 10px;
+  left: 10px;
   z-index: 2;
   background: rgba(15, 23, 42, 0.72);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   color: #ffffff;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 800;
-  padding: 0.3rem 0.7rem;
+  padding: 0.26rem 0.65rem;
   border-radius: 9999px;
   border: 1px solid rgba(255, 255, 255, 0.2);
 }
@@ -7218,11 +7266,11 @@ html.device-authenticated #app-container {
 
 .pick-media-tag {
   position: absolute;
-  left: 12px;
-  bottom: 10px;
+  left: 10px;
+  bottom: 9px;
   z-index: 2;
   color: rgba(255, 255, 255, 0.94);
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -7230,17 +7278,17 @@ html.device-authenticated #app-container {
 }
 
 .pick-feature-body {
-  padding: 0.95rem 1.05rem 1.05rem;
+  padding: 0.85rem 0.95rem 0.95rem;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.4rem;
 }
 
 .pick-reason-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.35rem;
 }
 
 .pick-reason-pill {
@@ -7250,44 +7298,44 @@ html.device-authenticated #app-container {
   background: #fdf2f8;
   border: 1px solid #fbcfe8;
   color: #9d174d;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  padding: 0.18rem 0.58rem;
+  padding: 0.14rem 0.52rem;
   border-radius: 9999px;
 }
 
 .pick-feature-title {
   margin: 0;
-  font-size: 1.08rem;
+  font-size: 1.04rem;
   font-weight: 800;
   color: #0f172a;
-  line-height: 1.25;
+  line-height: 1.24;
 }
 
 .pick-feature-meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.25rem 0.45rem;
-  font-size: 0.8rem;
+  gap: 0.22rem 0.42rem;
+  font-size: 0.78rem;
   color: #475569;
 }
 
 .pick-tip-box {
   background: #f8fafc;
   border: 1px solid #f1f5f9;
-  border-radius: 11px;
-  padding: 0.5rem 0.7rem;
-  font-size: 0.8rem;
+  border-radius: 10px;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.78rem;
   color: #475569;
-  line-height: 1.4;
+  line-height: 1.38;
 }
 
 .pick-feature-actions {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin-top: 0.25rem;
+  margin-top: 0.2rem;
 }
 
 .pick-feature-actions .btn-planner-card {
@@ -7300,9 +7348,9 @@ html.device-authenticated #app-container {
   background: #f8fafc;
   color: #334155;
   font-family: inherit;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  padding: 0.62rem 0.9rem;
+  padding: 0.58rem 0.85rem;
   border-radius: 12px;
   cursor: pointer;
   white-space: nowrap;
@@ -7317,64 +7365,49 @@ html.device-authenticated #app-container {
 .pick-empty-card {
   background: #ffffff;
   border: 1.5px dashed #fda4af;
-  border-radius: 20px;
-  padding: 2rem 1.25rem;
+  border-radius: 18px;
+  padding: 1.75rem 1.2rem;
   text-align: center;
 }
 
 .pick-empty-emoji {
   display: block;
-  font-size: 2rem;
-  margin-bottom: 0.4rem;
+  font-size: 1.85rem;
+  margin-bottom: 0.35rem;
 }
 
 .pick-empty-card h4 {
   margin: 0 0 0.25rem;
-  font-size: 1rem;
+  font-size: 0.98rem;
   font-weight: 800;
   color: #0f172a;
 }
 
 .pick-empty-card p {
   margin: 0;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   color: #64748b;
 }
 
-.pick-page-footer {
-  padding-top: 0.75rem;
-}
-
-.pick-footer-right {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.45rem;
+@media (min-width: 641px) {
+  .pick-chip-rail {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
 }
 
 @media (max-width: 640px) {
-  .pick-hero-top {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.7rem;
+  .pick-page-title {
+    font-size: 1.05rem;
   }
 
-  .pick-surprise-btn {
-    width: 100%;
-    text-align: center;
-  }
-
-  .pick-mood-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .pick-substeps-row {
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
+  .pick-controls-card {
+    padding: 0.52rem 0.62rem;
+    gap: 0.4rem;
   }
 
   .pick-feature-media {
-    height: 158px;
+    height: 146px;
   }
 }
 
