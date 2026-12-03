@@ -22,7 +22,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- App Styles -->
-  <link rel="stylesheet" href="css/style.css?v=8.5">
+  <link rel="stylesheet" href="css/style.css?v=8.6">
 
   <!-- Force Fresh Cache on Mobile & Safari -->
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -181,7 +181,7 @@
           </div>
         </div>
 
-        <!-- Desktop Navigation Tabs (Discover, Pick For Us & Planner) -->
+        <!-- Desktop Navigation Tabs (Discover, Pick For Us, Planner & Memories) -->
         <nav class="nav-tabs">
           <button class="nav-btn active" data-tab="discover" onclick="app.navigate('discover')">
             <span class="nav-icon">✨</span>
@@ -197,12 +197,20 @@
             <span>Planner</span>
             <span class="planner-count" id="planner-count-badge">0</span>
           </button>
+          <button class="nav-btn nav-btn-memories" data-tab="memories" onclick="app.navigate('memories')">
+            <span class="nav-icon">📸</span>
+            <span>Memories</span>
+            <span class="planner-count hidden" id="memories-count-badge">0</span>
+          </button>
         </nav>
 
-        <!-- Header Actions: 🛠️ Creator (Jordan Only), 🔍 Search, ⚙️ Settings -->
+        <!-- Header Actions: 🛠️ Creator (Jordan Only), 📍 Location, 🔍 Search, ⚙️ Settings -->
         <div class="header-actions">
           <button type="button" class="btn-icon header-icon-btn hidden" id="btn-creator-dashboard" onclick="app.openCreatorModal()" title="Creator Dashboard (Jordan Only)" aria-label="Creator Dashboard">
             <span>🛠️</span>
+          </button>
+          <button type="button" class="btn-icon header-icon-btn" id="btn-header-location" onclick="discover.openHeaderLocationModal()" title="Filter by Location (South East QLD)" aria-label="Filter by Location">
+            <span>📍</span>
           </button>
           <button type="button" class="btn-icon header-icon-btn" id="btn-header-search" onclick="discover.toggleHeaderSearch()" title="Search" aria-label="Search">
             <span>🔍</span>
@@ -279,9 +287,6 @@
           <div id="discover-instant-chips" class="discover-instant-chips">
             <!-- Mode-specific 1-tap chips rendered dynamically -->
           </div>
-          <button type="button" class="quick-context-pill" id="mood-chip-suburb" onclick="discover.openFilterModal('suburb')" title="Filter by Suburb or Area">
-            📍 <span id="suburb-chip-label">South East QLD</span> ▾
-          </button>
         </div>
       </div>
 
@@ -433,10 +438,6 @@
           <span>💡 Bucket List</span>
           <span class="planner-pill-count" id="bucket-count-badge">0</span>
         </button>
-        <button type="button" class="planner-tab-btn gcal-view-chip" id="tab-btn-memories" onclick="planner.switchView('memories')">
-          <span>📸 Memories</span>
-          <span class="planner-pill-count" id="memories-count-badge">0</span>
-        </button>
       </div>
 
       <!-- Compact Next-Up Google Calendar Strip (Rendered if any upcoming date exists) -->
@@ -478,10 +479,61 @@
         </div>
       </div>
 
-      <!-- Tab Content 4: Completed Couple Memories -->
-      <div id="planner-section-memories" class="planner-sub-section hidden">
+      <!-- Google Calendar Slide-down Menu Drawer -->
+      <div id="gcal-drawer-backdrop" class="gcal-drawer-backdrop hidden" onclick="planner.toggleDrawer(false)"></div>
+      <aside id="gcal-drawer-menu" class="gcal-drawer hidden" aria-label="Google Calendar navigation">
+        <div class="gcal-drawer-head">
+          <div class="gcal-drawer-brand">
+            <span class="gcal-drawer-logo">17</span>
+            <div>
+              <strong>TwoDo Calendar</strong>
+              <small>Shared Couple Schedule</small>
+            </div>
+          </div>
+          <button type="button" class="close-btn" onclick="planner.toggleDrawer(false)">&times;</button>
+        </div>
+
+        <div class="gcal-drawer-group">
+          <button type="button" class="gcal-drawer-item" onclick="planner.switchView('scheduled'); planner.toggleDrawer(false);">
+            <span>🗓️</span><span>Schedule View</span>
+          </button>
+          <button type="button" class="gcal-drawer-item" onclick="planner.switchView('month'); planner.toggleDrawer(false);">
+            <span>📅</span><span>Month View</span>
+          </button>
+          <button type="button" class="gcal-drawer-item" onclick="planner.switchView('bucket'); planner.toggleDrawer(false);">
+            <span>💡</span><span>Bucket List</span>
+          </button>
+        </div>
+
+        <div class="gcal-drawer-divider"></div>
+
+        <div class="gcal-drawer-group">
+          <button type="button" class="gcal-drawer-item" onclick="planner.toggleDrawer(false); planner.openNewEventModal();">
+            <span>➕</span><span>Create Event</span>
+          </button>
+          <button type="button" class="gcal-drawer-item" onclick="planner.exportCalendar(); planner.toggleDrawer(false);">
+            <span>📥</span><span>Export to Apple / Google (.ics)</span>
+          </button>
+          <button type="button" class="gcal-drawer-item" onclick="planner.copySummary(); planner.toggleDrawer(false);">
+            <span>📋</span><span>Copy Itinerary Summary</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Google Calendar Material 3 Floating Action Button (+) -->
+      <button type="button" id="gcal-fab-btn" class="gcal-fab" onclick="planner.openNewEventModal()" aria-label="Create event" title="Create event">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+    </section>
+
+    <!-- TAB 4: DEDICATED MEMORIES JOURNAL PAGE -->
+    <section id="view-memories" class="view-panel memories-page-view">
+      <div class="memories-page-shell">
         <div id="memories-summary">
-          <!-- Couple Keepsake Hero, Stats & Memory Spotlight -->
+          <!-- Couple Keepsake Hero & Stats -->
         </div>
 
         <div id="memories-filter-bar" class="memories-filter-bar hidden" role="tablist" aria-label="Filter memories by mood or rating">
@@ -511,58 +563,6 @@
           </div>
         </div>
       </div>
-
-      <!-- Google Calendar Slide-down Menu Drawer -->
-      <div id="gcal-drawer-backdrop" class="gcal-drawer-backdrop hidden" onclick="planner.toggleDrawer(false)"></div>
-      <aside id="gcal-drawer-menu" class="gcal-drawer hidden" aria-label="Google Calendar navigation">
-        <div class="gcal-drawer-head">
-          <div class="gcal-drawer-brand">
-            <span class="gcal-drawer-logo">17</span>
-            <div>
-              <strong>TwoDo Calendar</strong>
-              <small>Shared Couple Schedule</small>
-            </div>
-          </div>
-          <button type="button" class="close-btn" onclick="planner.toggleDrawer(false)">&times;</button>
-        </div>
-
-        <div class="gcal-drawer-group">
-          <button type="button" class="gcal-drawer-item" onclick="planner.switchView('scheduled'); planner.toggleDrawer(false);">
-            <span>🗓️</span><span>Schedule View</span>
-          </button>
-          <button type="button" class="gcal-drawer-item" onclick="planner.switchView('month'); planner.toggleDrawer(false);">
-            <span>📅</span><span>Month View</span>
-          </button>
-          <button type="button" class="gcal-drawer-item" onclick="planner.switchView('bucket'); planner.toggleDrawer(false);">
-            <span>💡</span><span>Bucket List</span>
-          </button>
-          <button type="button" class="gcal-drawer-item" onclick="planner.switchView('memories'); planner.toggleDrawer(false);">
-            <span>📸</span><span>Completed Memories</span>
-          </button>
-        </div>
-
-        <div class="gcal-drawer-divider"></div>
-
-        <div class="gcal-drawer-group">
-          <button type="button" class="gcal-drawer-item" onclick="planner.toggleDrawer(false); planner.openNewEventModal();">
-            <span>➕</span><span>Create Event</span>
-          </button>
-          <button type="button" class="gcal-drawer-item" onclick="planner.exportCalendar(); planner.toggleDrawer(false);">
-            <span>📥</span><span>Export to Apple / Google (.ics)</span>
-          </button>
-          <button type="button" class="gcal-drawer-item" onclick="planner.copySummary(); planner.toggleDrawer(false);">
-            <span>📋</span><span>Copy Itinerary Summary</span>
-          </button>
-        </div>
-      </aside>
-
-      <!-- Google Calendar Material 3 Floating Action Button (+) -->
-      <button type="button" id="gcal-fab-btn" class="gcal-fab" onclick="planner.openNewEventModal()" aria-label="Create event" title="Create event">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-          <line x1="12" y1="5" x2="12" y2="19"></line>
-          <line x1="5" y1="12" x2="19" y2="12"></line>
-        </svg>
-      </button>
     </section>
 
   </main>
@@ -1169,7 +1169,7 @@
     </div>
   </div>
 
-  <!-- Fixed Mobile Bottom Navigation Bar (Discover, Pick For Us & Planner) -->
+  <!-- Fixed Mobile Bottom Navigation Bar (Discover, Pick For Us, Planner & Memories) -->
   <nav class="mobile-bottom-bar" id="mobile-bottom-nav">
     <button class="mobile-nav-item active" data-tab="discover" onclick="app.navigate('discover')">
       <span class="m-icon">✨</span>
@@ -1184,6 +1184,11 @@
       <span class="m-icon">📅</span>
       <span class="m-label">Planner</span>
       <span class="m-badge count" id="m-planner-badge">0</span>
+    </button>
+    <button class="mobile-nav-item mobile-nav-memories" data-tab="memories" onclick="app.navigate('memories')">
+      <span class="m-icon">📸</span>
+      <span class="m-label">Memories</span>
+      <span class="m-badge count hidden" id="m-memories-badge">0</span>
     </button>
   </nav>
 
@@ -1207,8 +1212,8 @@
   <script src="js/auth-ui.js?v=6.1"></script>
   <script src="js/events_data.js?v=7.3"></script>
   <script src="js/api.js?v=8.0"></script>
-  <script src="js/discover.js?v=8.5"></script>
-  <script src="js/planner.js?v=7.6"></script>
-  <script src="js/app.js?v=7.4"></script>
+  <script src="js/discover.js?v=8.6"></script>
+  <script src="js/planner.js?v=7.7"></script>
+  <script src="js/app.js?v=7.5"></script>
 </body>
 </html>

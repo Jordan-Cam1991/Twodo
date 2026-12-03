@@ -1,5 +1,5 @@
 // TwoDo Service Worker for Push Notifications & Lock Screen Alerts
-const CACHE_NAME = 'twodo-cache-v8.5';
+const CACHE_NAME = 'twodo-cache-v8.6';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

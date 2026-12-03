@@ -1791,7 +1791,6 @@ const discover = {
       { id: 'Romantic', label: '🕯️ Romantic' },
       { id: 'Late Night', label: '🌙 Past 8pm' }
     ];
-    const areaLabel = this.formatSuburbChipText(st.suburbs);
     const hasCustomWhen = st.mode !== 'anytime' && normWhen !== (this.defaultDateRange || 'this_week');
     const hasActiveFilters = st.mode !== 'all' || st.intent !== 'all' || hasCustomWhen || st.price !== 'any' || st.settings.length > 0 || st.suburbs.length > 0;
 
@@ -1802,6 +1801,7 @@ const discover = {
     for (let i = 0; i < Math.min(3, total); i++) {
       picks.push(matches[(startIdx + i) % total]);
     }
+    this.updateHeaderLocationButton();
 
     body.innerHTML = `
       <div class="pick-header-bar">
@@ -1862,9 +1862,6 @@ const discover = {
             ${settingChips.map(s => `
               <button type="button" class="pick-filter-pill ${st.settings.includes(s.id) ? 'active' : ''}" onclick="discover.toggleConciergeSetting('${s.id}')">${s.label}</button>
             `).join('')}
-            <button type="button" class="pick-filter-pill is-picker ${st.suburbs.length > 0 ? 'active' : ''}" onclick="discover.openPickFilterModal('suburb')" title="Filter by suburb or area">
-              📍 <span>${this.escapeHtml(areaLabel)}</span> ▾
-            </button>
           </div>
         </div>
       </div>
@@ -2118,6 +2115,27 @@ const discover = {
       sort_by: d.sortBy || 'recommended',
       ...dateFields
     };
+  },
+
+  /** Opens location/area picker from the top header icon (scoped to Pick For Us when active, otherwise Discover). */
+  openHeaderLocationModal() {
+    if (typeof app !== 'undefined' && app.activeTab === 'pick') {
+      this.openPickFilterModal('suburb');
+      return;
+    }
+    this.openFilterModal('suburb');
+  },
+
+  /** Syncs the top header 📍 location icon active highlight & tooltip with the current view's selected suburbs. */
+  updateHeaderLocationButton() {
+    const locBtn = document.getElementById('btn-header-location');
+    if (!locBtn) return;
+    const isPick = typeof app !== 'undefined' && app.activeTab === 'pick';
+    const subs = isPick ? this.getConciergeState().suburbs : (this.selectedSuburbs || []);
+    const active = subs.length > 0;
+    const label = this.formatSuburbChipText(subs);
+    locBtn.classList.toggle('filter-active', active);
+    locBtn.title = active ? `Location: ${label}` : 'Filter by Location (South East QLD)';
   },
 
   openFilterModal(type = 'all') {
@@ -2796,14 +2814,9 @@ const discover = {
   updateFilterHeaderBadges() {
     const isDateFiltered = !this.isDefaultDate();
     this.updateDateChipLabels();
+    this.updateHeaderLocationButton();
 
     const subCount = this.selectedSuburbs.length;
-    const subLabel = this.formatSuburbChipText(this.selectedSuburbs);
-    const subLabelEl = document.getElementById('suburb-chip-label');
-    if (subLabelEl) subLabelEl.textContent = subLabel;
-    const subBtn = document.getElementById('mood-chip-suburb');
-    if (subBtn) subBtn.classList.toggle('active', subCount > 0);
-
     const anyActive = isDateFiltered || subCount > 0 || this.selectedVibes.length > 0 || this.selectedCategories.length > 0 || this.priceTier !== 'any' || this.sortBy !== 'recommended' || this.activeIntent !== 'all';
     const clearBtn = document.getElementById('btn-clear-all-filters');
     if (clearBtn) clearBtn.classList.toggle('hidden', !anyActive);

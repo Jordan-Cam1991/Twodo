@@ -298,7 +298,7 @@ const planner = {
     const scheduledAll = [...rawScheduled].sort(sortByDateTime);
     const scheduled = scheduledAll.filter(matchesSearch);
     const bucket = this.items.filter(i => (i.status === 'bucket_list' || (!i.status && !i.scheduled_date)) && matchesSearch(i));
-    const memories = this.items.filter(i => i.status === 'completed' && matchesSearch(i));
+    const memories = this.items.filter(i => i.status === 'completed');
 
     return { scheduledAll, scheduled, bucket, memories };
   },
@@ -353,19 +353,32 @@ const planner = {
     setTxt('m-planner-badge', totalPending);
     setTxt('scheduled-count-badge', scheduledCount);
     setTxt('bucket-count-badge', bucketCount);
-    setTxt('memories-count-badge', memoriesCount);
+    ['memories-count-badge', 'm-memories-badge'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = String(memoriesCount);
+      el.classList.toggle('hidden', memoriesCount === 0);
+    });
   },
 
-  /** Switch active planner sub-view ('scheduled' | 'month' | 'bucket' | 'memories'). */
+  /** Switch active planner sub-view ('scheduled' | 'month' | 'bucket'), or open dedicated Memories page. */
   switchView(view) {
-    const valid = ['scheduled', 'month', 'bucket', 'memories'];
+    if (view === 'memories') {
+      if (typeof app !== 'undefined' && app.navigate && app.activeTab !== 'memories') {
+        app.navigate('memories');
+        return;
+      }
+      this.renderPlanner();
+      return;
+    }
+
+    const valid = ['scheduled', 'month', 'bucket'];
     this.currentView = valid.includes(view) ? view : 'scheduled';
 
     const sections = {
       scheduled: 'planner-section-scheduled',
       month: 'planner-section-month',
-      bucket: 'planner-section-bucket',
-      memories: 'planner-section-memories'
+      bucket: 'planner-section-bucket'
     };
 
     Object.entries(sections).forEach(([key, secId]) => {
@@ -758,7 +771,7 @@ const planner = {
     return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}${datesQuery}&details=${details}&location=${loc}`;
   },
 
-  /** Main planner render entry point. */
+  /** Main planner and dedicated Memories page render entry point. */
   renderPlanner() {
     this.ensureCalendarState();
     this.syncHeaderChrome();
@@ -767,15 +780,14 @@ const planner = {
     this.renderNextUpBanner(scheduledAll);
     if (this.miniMonthOpen) this.renderMiniMonth();
 
-    if (this.currentView === 'scheduled') {
-      this.renderScheduled(scheduled);
-    } else if (this.currentView === 'month') {
+    if (this.currentView === 'month') {
       this.renderMonthView(scheduled);
     } else if (this.currentView === 'bucket') {
       this.renderBucketList(bucket);
-    } else if (this.currentView === 'memories') {
-      this.renderMemories(memories);
+    } else {
+      this.renderScheduled(scheduled);
     }
+    this.renderMemories(memories);
   },
 
   /** Select the next active or upcoming scheduled event relative to `nowDate`. */
@@ -1719,7 +1731,9 @@ const planner = {
           await firebaseService.savePlannerItem({ ...saved, _isNew: true }).catch(() => {});
         }
         this.spotlightMemoryId = saved.id;
-        this.currentView = 'memories';
+        if (typeof app !== 'undefined' && app.navigate && app.activeTab !== 'memories') {
+          app.navigate('memories');
+        }
       }
 
       this.closeReflectionModal();
@@ -2188,7 +2202,9 @@ const planner = {
     }
     this.closeEventDetail();
     this.spotlightMemoryId = id;
-    this.switchView('memories');
+    if (typeof app !== 'undefined' && app.navigate) {
+      app.navigate('memories');
+    }
     await this.loadPlanner();
     if (typeof discover !== 'undefined' && discover.loadEvents) discover.loadEvents(false);
     if (typeof app !== 'undefined' && app.showToast) app.showToast('Saved to Couple Memories! Capture your highlight 💖', 'success');
